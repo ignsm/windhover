@@ -50,6 +50,15 @@ struct MenuPanel: View {
     }
 
     @ViewBuilder private var notices: some View {
+        if model.settings.voiceEnabled {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("VOICE").font(.caption.weight(.semibold)).kerning(0.4).foregroundStyle(.secondary)
+                Text(model.voiceProblem ?? (model.voiceHeard.isEmpty ? "Listening. Nothing heard yet."
+                        : "Heard: \(model.voiceHeard)"))
+                    .foregroundStyle(model.voiceProblem == nil ? Color.primary : Color.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
         if model.phase == .idle, model.glassesConnected, !model.needsScreenPermission {
             Text("Start turns mirroring off and makes the glasses a separate display. Stop puts everything back.")
                 .font(.callout)
@@ -74,7 +83,8 @@ struct MenuPanel: View {
                 .foregroundStyle(.red)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        if model.phase == .idle || model.needsScreenPermission || model.lastError != nil
+        if model.settings.voiceEnabled || model.phase == .idle || model.needsScreenPermission
+            || model.lastError != nil
             || (model.isShowing && !model.canRescueWindows) {
             Divider()
         }
