@@ -36,6 +36,12 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Resources/Windhover-AdHoc.entitlements
         COMBINE_HIDPI_IMAGES: YES
       configs:
+        Debug:
+          # The test host gets its own name and bundle id, so macOS never
+          # confuses it with the app people run, nor shares settings with it.
+          PRODUCT_NAME: WindhoverTestHost
+          PRODUCT_MODULE_NAME: Windhover
+          PRODUCT_BUNDLE_IDENTIFIER: dev.windhover.TestHost
         Release:
           # No debugger entitlement in the build people run.
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
@@ -56,7 +62,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: dev.windhover.WindhoverTests
         BUNDLE_LOADER: $(TEST_HOST)
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Windhover.app/Contents/MacOS/Windhover
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/WindhoverTestHost.app/Contents/MacOS/WindhoverTestHost
     dependencies:
       - target: Windhover
 schemes:

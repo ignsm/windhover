@@ -24,5 +24,9 @@ xcodebuild -project Windhover.xcodeproj -scheme Windhover -configuration Release
   CODE_SIGN_ENTITLEMENTS="$entitlements" \
   "$@" build > build/build.log 2>&1 || { grep -E "error|BUILD" build/build.log; exit 1; }
 
-rsync -a --delete build/DerivedData/Build/Products/Release/Windhover.app build/
+# One copy only: the product moves out of the build cache, and the cache is
+# hidden from Spotlight.
+touch build/DerivedData/.metadata_never_index
+rm -rf build/Windhover.app
+mv build/DerivedData/Build/Products/Release/Windhover.app build/
 echo "Built build/Windhover.app"
