@@ -17,22 +17,6 @@ struct ScreenPane: View {
                 }
                 .pickerStyle(.segmented)
             }
-            Toggle(isOn: $model.settings.showSurroundings) {
-                Text("Show the room when I turn away")
-                Text(model.cameraProblem ?? "Uses the camera in the glasses. The view is a little late and not to scale.")
-            }
-            if model.settings.showSurroundings, model.settings.fixedInRoom {
-                VStack(alignment: .leading, spacing: 6) {
-                    LabeledContent("The room appears", value: roomValue)
-                    Slider(value: $model.settings.roomAfterHiddenShare, in: roomRange) {
-                        EmptyView()
-                    } minimumValueLabel: {
-                        Text("Sooner").font(.callout).foregroundStyle(.secondary)
-                    } maximumValueLabel: {
-                        Text("Later").font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-            }
         } footer: {
             if model.settings.fixedInRoom {
                 Text(model.settings.keepInView
@@ -90,15 +74,6 @@ struct ScreenPane: View {
         } footer: {
             Text("Leaning in needs a lit room with some detail in view, and a few seconds to learn it.")
         }
-    }
-
-    private var roomRange: ClosedRange<Double> {
-        let range = Settings.roomAfterRange
-        return range.lowerBound...(model.settings.keepInView ? SceneGeometry.latestRoomThresholdOnLeash : range.upperBound)
-    }
-
-    private var roomValue: String {
-        "when \(Int((model.settings.roomThreshold * 100).rounded()))% of the screen is out of view"
     }
 
     private var sizeValue: String {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable {
-    case screen, picture, steadiness, shortcuts, voice, expert, diagnostics
+    case screen, picture, steadiness, room, shortcuts, voice, expert, diagnostics
 
     var id: Self { self }
     var title: String { rawValue.capitalized }
@@ -11,6 +11,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .screen: "display"
         case .picture: "textformat.size"
         case .steadiness: "scope"
+        case .room: "camera"
         case .shortcuts: "keyboard"
         case .voice: "mic"
         case .expert: "wrench.and.screwdriver"
@@ -18,7 +19,7 @@ enum Pane: String, CaseIterable, Identifiable {
         }
     }
 
-    var needsGlasses: Bool { [.screen, .picture, .steadiness].contains(self) }
+    var needsGlasses: Bool { [.screen, .picture, .steadiness, .room].contains(self) }
 }
 
 extension AppModel {
