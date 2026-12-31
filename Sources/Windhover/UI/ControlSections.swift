@@ -114,6 +114,9 @@ struct PicturePane: View {
                 Slider(value: $model.settings.sharpness, in: 0...1)
             }
             Toggle("Show the pointer", isOn: $model.settings.showCursor)
+        } footer: {
+            Text("Below 100% size the picture has fewer pixels than the desktop, so it is always sharpened to at "
+                + "least \(Int(Settings.sharpnessWhenShrunk * 100))%.")
         }
     }
 }
