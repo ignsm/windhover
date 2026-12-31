@@ -128,4 +128,52 @@ final class GlassesCaptureTests: XCTestCase {
         wait(for: [done], timeout: 5)
         XCTAssertTrue(failed)
     }
+
+    func testVideoWithSoundHasASoundTrack() throws {
+        let url = folder.appendingPathComponent("sound.mov")
+        let movie = try MovieFile(url: url, width: 640, height: 400, soundChannels: 1)
+        var picture: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 640, 400, kCVPixelFormatType_32BGRA, nil, &picture)
+        let frame = try XCTUnwrap(picture)
+        for tick in 0..<12 {
+            let time = 5 + Double(tick) / 60
+            movie.append(frame, at: time)
+            movie.append(sound: try tone(at: time, seconds: 1.0 / 60))
+            Thread.sleep(forTimeInterval: 1.0 / 60)
+        }
+        let closed = expectation(description: "closed")
+        movie.close { error in
+            XCTAssertNil(error)
+            closed.fulfill()
+        }
+        wait(for: [closed], timeout: 10)
+        let counted = expectation(description: "counted")
+        Task {
+            let tracks = try await AVURLAsset(url: url).load(.tracks)
+            XCTAssertEqual(tracks.filter { $0.mediaType == .audio }.count, 1)
+            XCTAssertEqual(tracks.filter { $0.mediaType == .video }.count, 1)
+            counted.fulfill()
+        }
+        wait(for: [counted], timeout: 5)
+    }
+
+    private func tone(at seconds: Double, seconds length: Double) throws -> CMSampleBuffer {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
+        let count = AVAudioFrameCount(48000 * length)
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count))
+        buffer.frameLength = count
+        for index in 0..<Int(count) { buffer.floatChannelData?[0][index] = sin(Float(index) * 0.06) * 0.3 }
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 48000),
+                                        presentationTimeStamp: CMTime(seconds: seconds, preferredTimescale: 48000),
+                                        decodeTimeStamp: .invalid)
+        var samples: CMSampleBuffer?
+        CMSampleBufferCreate(allocator: nil, dataBuffer: nil, dataReady: false, makeDataReadyCallback: nil, refcon: nil,
+                             formatDescription: format.formatDescription, sampleCount: CMItemCount(count),
+                             sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleSizeEntryCount: 0,
+                             sampleSizeArray: nil, sampleBufferOut: &samples)
+        let made = try XCTUnwrap(samples)
+        CMSampleBufferSetDataBufferFromAudioBufferList(made, blockBufferAllocator: nil, blockBufferMemoryAllocator: nil,
+                                                       flags: 0, bufferList: buffer.audioBufferList)
+        return made
+    }
 }

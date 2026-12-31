@@ -107,7 +107,7 @@ build/Windhover.app/Contents/MacOS/Windhover --selftest
 
 Change any of them in **Settings → Shortcuts**.
 
-Screenshots and videos hold exactly the picture sent to the glasses: the screens and, when it is showing, the room camera. Messages and the red recording dot are left out. Files go to the folder macOS uses for its own screenshots, the Desktop unless you changed it. Video is 60 frames a second without sound.
+Screenshots and videos hold exactly the picture sent to the glasses: the screens and, when it is showing, the room camera. Messages and the red recording dot are left out. Files go to the folder macOS uses for its own screenshots, the Desktop unless you changed it. Video is 60 frames a second and carries the microphone, which can be turned off in **General**; sound played by the Mac is not recorded.
 
 `open build/Windhover.app --args --start` starts showing at launch.
 

@@ -17,6 +17,12 @@ struct GeneralPane: View {
                 Text(problem).foregroundStyle(.red)
             }
         }
+        Section("Recordings") {
+            Toggle(isOn: $model.settings.recordsVoice) {
+                Text("Record the microphone in videos")
+                Text("Videos of the glasses \(model.settings.shortcutLabel(for: .toggleRecording)) then carry your voice.")
+            }
+        }
         .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
     }
 

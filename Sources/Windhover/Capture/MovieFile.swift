@@ -8,10 +8,12 @@ final class MovieFile {
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
+    private let sound: AVAssetWriterInput?
     private var lastTime = CMTime.invalid
+    private var firstTime = CMTime.invalid
     private var isClosed = false
 
-    init(url: URL, width: Int, height: Int) throws {
+    init(url: URL, width: Int, height: Int, soundChannels: Int = 0) throws {
         self.url = url
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         writer.movieFragmentInterval = CMTime(seconds: 5, preferredTimescale: 600)
@@ -34,6 +36,13 @@ final class MovieFile {
         adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
         guard writer.canAdd(input) else { throw CaptureFileError.cannotWrite(url) }
         writer.add(input)
+        let voice = soundChannels > 0 ? Self.soundInput(channels: soundChannels) : nil
+        if let voice, writer.canAdd(voice) {
+            writer.add(voice)
+            sound = voice
+        } else {
+            sound = nil
+        }
         guard writer.startWriting() else { throw writer.error ?? CaptureFileError.cannotWrite(url) }
     }
 
@@ -44,6 +53,7 @@ final class MovieFile {
         guard !isClosed, writer.status == .writing else { return }
         if !lastTime.isValid {
             writer.startSession(atSourceTime: time)
+            firstTime = time
         } else if time <= lastTime {
             return
         }
@@ -52,6 +62,24 @@ final class MovieFile {
         } else if !lastTime.isValid {
             lastTime = time
         }
+    }
+
+    func append(sound samples: CMSampleBuffer) {
+        guard !isClosed, writer.status == .writing, lastTime.isValid, let sound, sound.isReadyForMoreMediaData,
+              samples.presentationTimeStamp >= firstTime else { return }
+        sound.append(samples)
+    }
+
+    private static func soundInput(channels: Int) -> AVAssetWriterInput {
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 48000,
+            AVNumberOfChannelsKey: channels,
+            AVEncoderBitRateKey: 96000 * channels,
+        ]
+        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
+        input.expectsMediaDataInRealTime = true
+        return input
     }
 
     func close(then report: @escaping (Error?) -> Void) {
@@ -63,6 +91,7 @@ final class MovieFile {
             return report(reason)
         }
         input.markAsFinished()
+        sound?.markAsFinished()
         writer.finishWriting { [self] in
             report(writer.status == .completed ? nil : writer.error ?? CaptureFileError.cannotWrite(url))
         }

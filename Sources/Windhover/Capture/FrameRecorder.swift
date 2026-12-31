@@ -20,6 +20,7 @@ final class FrameRecorder {
     private struct State {
         var stillRequested = false
         var movie: MovieFile?
+        var microphone: MicrophoneFeed?
         var nextMovieFrame: CFTimeInterval = 0
         var pool: CVPixelBufferPool?
         var poolSize = (width: 0, height: 0)
@@ -52,10 +53,17 @@ final class FrameRecorder {
         state.withLock { $0.stillRequested = true }
     }
 
-    func startRecording(width: Int, height: Int) throws {
-        let movie = try MovieFile(url: file("mov"), width: width, height: height)
+    func startRecording(width: Int, height: Int, withSound: Bool = false) throws {
+        let microphone = withSound ? MicrophoneFeed() : nil
+        let movie = try MovieFile(url: file("mov"), width: width, height: height,
+                                  soundChannels: microphone?.channels ?? 0)
+        microphone?.onSamples = { [movies, weak movie] samples in
+            movies.async { movie?.append(sound: samples) }
+        }
+        microphone?.start()
         state.withLock {
             $0.movie = movie
+            $0.microphone = microphone
             $0.nextMovieFrame = 0
         }
     }
@@ -64,6 +72,8 @@ final class FrameRecorder {
         guard let movie = state.withLock({ state -> MovieFile? in
             defer { state.movie = nil }
             state.stillRequested = false
+            state.microphone?.stop()
+            state.microphone = nil
             return state.movie
         }) else { return }
         close(movie)
@@ -87,6 +97,8 @@ final class FrameRecorder {
         guard movie.failure != nil, state.withLock({ state -> Bool in
             guard state.movie === movie else { return false }
             state.movie = nil
+            state.microphone?.stop()
+            state.microphone = nil
             return true
         }) else { return }
         close(movie)
