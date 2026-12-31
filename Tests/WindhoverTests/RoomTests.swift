@@ -19,4 +19,14 @@ final class RoomTests: XCTestCase {
         XCTAssertEqual(SceneGeometry.roomOpacity(visibleShare: SceneGeometry.leashVisibleShare,
                                                  threshold: settings.roomThreshold), 1, accuracy: 1e-9)
     }
+
+    func testShrunkPictureIsSharpenedAndFullSizeIsLeftAlone() {
+        var settings = Settings()
+        settings.sharpness = 0
+        XCTAssertEqual(settings.sharpness(texelsPerPixel: 1), 0)
+        XCTAssertEqual(settings.sharpness(texelsPerPixel: 2.2), Settings.sharpnessWhenShrunk)
+        settings.sharpness = 0.9
+        XCTAssertEqual(settings.sharpness(texelsPerPixel: 2.2), 0.9)
+        XCTAssertEqual(settings.sharpness(texelsPerPixel: 0.5), 0.9)
+    }
 }

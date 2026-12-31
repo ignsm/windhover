@@ -114,7 +114,7 @@ final class GlassesPresenter {
             Renderer.Screen(mapping: $0.tilted(by: tilt, around: centre), source: current.blank ? nil : $1)
         }
         frame.sampling = current.settings.sampling
-        frame.sharpness = Float(current.settings.sharpness)
+        frame.sharpness = Float(current.settings.sharpness(texelsPerPixel: result.texelsPerPixel))
         frame.hud = current.settings.showHUD || isFlashing ? hud?.texture : nil
         let room = current.settings.showsRoom && !current.blank ? camera.latestFrame : nil
         frame.backdrop = room?.texture
