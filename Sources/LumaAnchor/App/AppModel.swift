@@ -26,7 +26,9 @@ final class AppModel {
     private(set) var refreshRates: [Int] = []
     private(set) var diagnostics = DiagnosticsSnapshot()
     private(set) var gyroHistory: [Float] = []
-    var lastError: String?
+    var lastError: String? {
+        didSet { if let lastError { NSLog("LumaAnchor error: %@", lastError) } }
+    }
     var calibration = CalibrationState.idle
     var voiceProblem: String?
 
@@ -40,6 +42,7 @@ final class AppModel {
     @ObservationIgnored private let hotKeys = HotKeys()
     @ObservationIgnored let voice = VoiceCommands()
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var logTick = 0
 
     var glassesConnected: Bool { glassesProductID != nil }
     var isShowing: Bool { phase == .showing }
@@ -51,6 +54,8 @@ final class AppModel {
         hotKeys.onAction = { [weak self] action in self?.perform(action) }
         hotKeys.register()
         setUpVoice()
+        // `--start` begins showing at launch; `--log` writes the readings to the system log.
+        if CommandLine.arguments.contains("--start") { Task { await start() } }
         // Release the glasses and put the displays back when the app quits.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
                                                queue: .main) { [weak self] _ in
@@ -154,5 +159,9 @@ final class AppModel {
         diagnostics = presenter.diagnostics
         gyroHistory = tracker.isOpen ? tracker.gyroHistory(count: 300) : []
         if settings.showHUD { presenter.updateHUD(lines: diagnostics.overlayLines) }
+        logTick += 1
+        if logTick % 10 == 0, CommandLine.arguments.contains("--log") {
+            NSLog("LumaAnchor %@", diagnostics.overlayLines.joined(separator: " | "))
+        }
     }
 }

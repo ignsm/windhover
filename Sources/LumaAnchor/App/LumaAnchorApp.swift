@@ -5,6 +5,11 @@ struct LumaAnchorApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
+        Window("LumaAnchor", id: "main") {
+            MenuPanel(model: model)
+        }
+        .windowResizability(.contentSize)
+
         MenuBarExtra("LumaAnchor", systemImage: model.isShowing ? "eyeglasses" : "eyeglasses.slash") {
             MenuPanel(model: model)
         }
