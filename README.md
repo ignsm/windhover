@@ -1,0 +1,178 @@
+# Windhover
+
+A native macOS app that pins the Mac desktop in space inside VITURE Luma Ultra XR glasses. It replaces SpaceWalker for desk work: text, Figma, a browser, a code editor.
+
+The goal is a picture as steady and as sharp as a direct cable connection. When the head is still the picture does not move at all, and wherever the geometry allows it the desktop reaches the glasses pixel for pixel.
+
+Everything runs on the Mac. No server, no network, no account.
+
+Windhover is an independent project. It is not affiliated with or endorsed by VITURE.
+
+## What it does
+
+- Finds the glasses over USB and reconnects after they are unplugged.
+- Reads the fused head pose from the official VITURE SDK: 3DoF, or 6DoF with the glasses' cameras.
+- Captures one display with ScreenCaptureKit and draws it with Metal on the glasses display, in step with its 120 Hz refresh.
+- Keeps the virtual monitor fixed in the room or fixed to the head, with recentring.
+- Size from 25% to 100%, shown with the matching distance in metres, and a separate close-up of 125% to 200% for small details.
+- When you turn away, the monitor can stay where it is or come along once most of it has left the view. It returns to its place when you look back.
+- Can show the room through the camera in the glasses while you are turned away.
+- Optional sharpening for text.
+- Shortcuts that work in any app and can be changed.
+- Has a test chart and live measurements to tell tracking noise from resampling artefacts.
+- Optional: voice commands recognised on the Mac, and automatic tuning of the stabilisation to your own head tremor.
+
+## Requirements
+
+- Apple Silicon Mac, macOS 14 or later.
+- VITURE Luma Ultra connected by USB-C (product ID `0x1104` or `0x1101`).
+- Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+- The VITURE XR Glasses SDK for macOS arm64, version 2.4.3 or later.
+
+SpaceWalker must not be running: only one app can hold the glasses.
+
+## Getting the SDK
+
+The SDK is VITURE's own code under the VITURE SDK License Agreement, which does not allow publishing it, so it is not in this repository.
+
+1. Open <https://www.viture.com/developer>, choose **VITURE XR Glasses SDK → Download → macOS arm64**, and accept the licence.
+2. Unpack the archive and copy its `include` and `aarch64` folders into `Vendor/VitureSDK/`:
+
+```
+Vendor/VitureSDK/include/viture_glasses_provider.h   (and the other headers)
+Vendor/VitureSDK/aarch64/libglasses.dylib
+Vendor/VitureSDK/aarch64/libcarina_vio.dylib
+Vendor/VitureSDK/aarch64/libusb-1.0.0.dylib
+```
+
+`Vendor/VitureSDK/` is ignored by git.
+
+## Build
+
+```bash
+./Scripts/build.sh
+open build/Windhover.app
+```
+
+The script signs ad hoc by default. macOS then forgets the Screen Recording permission after every rebuild, and library validation is off because ad-hoc code has no team. To avoid both, sign with an identity from your keychain:
+
+```bash
+security find-identity -v -p codesigning
+WINDHOVER_SIGN_IDENTITY="<identity hash or name>" ./Scripts/build.sh
+```
+
+Tests and checks:
+
+```bash
+xcodegen generate
+xcodebuild -project Windhover.xcodeproj -scheme Windhover -derivedDataPath build/DerivedData test
+build/Windhover.app/Contents/MacOS/Windhover --selftest
+```
+
+`--selftest` opens no window and changes no display. It renders off screen and proves that the head-locked picture, the pixel-snapped flat pan and the 2:1 downscale reproduce the source exactly. With the glasses plugged in it also reads the real tracker for a few seconds in 3DoF and 6DoF and prints the pose read time and the micro-jitter in pixels before and after stabilisation.
+
+## First run
+
+1. Quit SpaceWalker. Plug in the glasses.
+2. Open Windhover. It has a control window and an eyeglasses icon in the menu bar with the same controls.
+3. Press **Start**. macOS asks for Screen Recording permission once. Allow it, then press **Relaunch** in the control window.
+4. If the glasses mirror the Mac display, Windhover turns mirroring off for as long as it is showing and puts it back on Stop or Quit.
+5. Look straight ahead and press **Recenter**.
+
+| Shortcut | Action |
+|---|---|
+| ⌃⌥⌘R | Recenter |
+| ⌃⌥⌘↑ / ⌃⌥⌘↓ | Larger / smaller |
+| ⌃⌥⌘M | Close-up on or off |
+| ⌃⌥⌘S | Stabilization on or off |
+| ⌃⌥⌘Space | Hold to speak a command |
+| ⌃⌥⌘Q | Stop showing |
+
+Change any of them in **Settings → Shortcuts**.
+
+`open build/Windhover.app --args --start` starts showing at launch.
+
+## Permissions
+
+| Permission | Needed for | When macOS asks |
+|---|---|---|
+| Screen Recording | Capturing the desktop | First Start |
+| Accessibility | Moving windows that macOS opens on the glasses display back to the Mac display | When you press **Allow…** |
+| Camera | The room view | When you turn the room view on |
+| Microphone and Speech Recognition | Voice commands | When you turn voice commands on |
+
+Only Screen Recording is required.
+
+## Sharpness
+
+- **Size 100%** shows one desktop point on one glasses pixel. With tracking off, or at rest with pixel snap, nothing is resampled.
+- At any other size the desktop is captured at native Retina pixels. A smaller picture is averaged over each pixel's footprint, so a pushed-back monitor stays sharp and does not shimmer.
+- **Text → Sharpest** moves the picture without perspective or rotation. A resting picture is then a pixel-for-pixel copy everywhere, at the cost of slightly wrong geometry near the edges during head turns. **True perspective** keeps the geometry exact.
+- **Sharpness** adds contrast-adaptive sharpening on top.
+- Texture sampling for comparison, in **Settings → Expert**: nearest, bilinear, sharp bilinear, bicubic, trilinear mipmaps with anisotropy.
+
+## Stabilisation
+
+The control window has one switch and three strengths: Low, Medium, High. Each mechanism also has its own switch in **Settings → Stabilization** so it can be compared alone.
+
+| Mechanism | What it does |
+|---|---|
+| One Euro filter on the quaternion | Low-pass whose cut-off rises with head speed taken from the gyro: steady at rest, no lag in motion. No Euler angles. |
+| Adaptive dead zone | Ignores movement smaller than the sensor noise. Its radius follows the measured noise and shrinks to zero in motion. |
+| Rest / motion hysteresis | Separate thresholds for entering and leaving rest, with a dwell time. |
+| Rest lock | Freezes the whole transform at rest. It opens without a jump: the small gap is removed only while the head moves, in proportion to that movement, so the monitor never drifts back on its own. |
+| Pixel snap | At rest, shifts the picture by less than a pixel so texels land on display pixels. |
+| Adaptive prediction | Pose prediction covers the time to the next frame in motion and fades to zero at rest, where it would only amplify gyro noise. |
+| Late pose sampling | The pose is read inside the display-link callback, right before drawing. Reading it takes about 0.05 ms. |
+
+**Tune to My Head** measures five seconds of your natural tremor and fits the rest thresholds and the lock to it. The result is the fourth strength, **Tuned to me**.
+
+## Diagnostics
+
+**Diagnostics…** has a test chart (1 px lines, checkerboards, small text, interface shapes), frame rate and frame times, raw and filtered pose, a gyro noise chart, and the micro-jitter of the monitor centre in pixels before and after stabilisation. The same readings can be shown inside the glasses.
+
+**Freeze the head pose, keep drawing** separates the two possible causes of shimmer. If it stays with the pose frozen, it comes from resampling or the display. If it goes away, it comes from tracking noise.
+
+## Voice commands
+
+Off by default; turn them on in **Settings → Voice**. Recognition is on-device only. Say the wake word, then the command: “Windhover, center”, “Windhover, closer”, “Windhover, farther”, “Windhover, stop”. Russian is supported: «Виндховер, центр», «Виндховер, ближе», «Виндховер, дальше». Commands are heard only in the language chosen in the settings.
+
+By default the app listens all the time and acts only after the wake word. It can instead listen only while the talk shortcut is held; the wake word is then not needed.
+
+## SDK and firmware notes
+
+Checked on a Luma Ultra with firmware `12.0.02.002_20260901` and SDK 2.4.3:
+
+- `xr_device_provider_initialize` succeeds and `xr_device_provider_get_gl_pose_carina` returns the fused pose in 3DoF and 6DoF. The `-7` rejection reported with SDK 2.3.1 no longer blocks tracking, so no custom sensor fusion is needed. A `do sync data transfer :-7` line still appears in the SDK log during 6DoF start and is harmless.
+- The IMU callback runs at 1000 Hz; the glasses also report their vsync.
+- 6DoF needs the cameras to see the room. Face down on a desk the tracker stays in its "converging" state.
+
+Windhover does not touch the glasses firmware or SpaceWalker.
+
+## Layout
+
+```
+Sources/Bridge/            C layer over libglasses
+Sources/Windhover/
+  App/                     state, settings, hot keys, start and stop
+  Glasses/                 USB hot-plug, display arrangement, window rescue
+  Tracking/                SDK wrapper, pose maths
+  Stabilization/           filters, rest lock, auto-tuning
+  Render/                  Metal renderer, pixel mapping, test pattern
+  Capture/                 ScreenCaptureKit, the camera in the glasses
+  Diagnostics/             jitter and frame meters
+  Voice/                   on-device voice commands
+  SelfTest/                the `--selftest` checks
+  UI/                      control window, settings, diagnostics
+Tools/probe/               stand-alone SDK probe used during bring-up; the project does not build it
+```
+
+## Acknowledgements
+
+- The bicubic sampler follows the nine-tap Catmull-Rom technique described by Matt Pettineo.
+- The sharpening follows the contrast-adaptive sharpening idea from AMD FidelityFX CAS.
+- The stabilisation uses the One Euro filter by Géry Casiez, Nicolas Roussel and Daniel Vogel.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The VITURE SDK is not part of this repository and is licensed separately by VITURE.

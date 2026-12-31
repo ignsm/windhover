@@ -1,0 +1,45 @@
+import Foundation
+import simd
+
+struct JitterMeter {
+    struct Reading: Equatable {
+        var rms = 0.0
+        var peakToPeak = 0.0
+    }
+
+    private var samples: [SIMD2<Double>] = []
+    private var next = 0
+    private let capacity: Int
+
+    init(capacity: Int = 60) {
+        self.capacity = max(capacity, 2)
+        samples.reserveCapacity(self.capacity)
+    }
+
+    mutating func reset() {
+        samples.removeAll(keepingCapacity: true)
+        next = 0
+    }
+
+    mutating func add(_ point: SIMD2<Double>) {
+        if samples.count < capacity {
+            samples.append(point)
+        } else {
+            samples[next] = point
+            next = (next + 1) % capacity
+        }
+    }
+
+    var reading: Reading {
+        guard samples.count > 1 else { return Reading() }
+        let mean = samples.reduce(SIMD2<Double>(repeating: 0), +) / Double(samples.count)
+        var sumSquares = 0.0
+        var low = samples[0], high = samples[0]
+        for sample in samples {
+            sumSquares += simd_length_squared(sample - mean)
+            low = simd_min(low, sample)
+            high = simd_max(high, sample)
+        }
+        return Reading(rms: sqrt(sumSquares / Double(samples.count)), peakToPeak: simd_reduce_max(high - low))
+    }
+}
