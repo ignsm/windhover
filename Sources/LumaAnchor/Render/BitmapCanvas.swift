@@ -1,7 +1,6 @@
 import AppKit
 import Metal
 
-/// CPU drawing surface in the renderer's pixel layout (BGRA, top-left origin).
 final class BitmapCanvas {
     let width: Int
     let height: Int
@@ -15,13 +14,11 @@ final class BitmapCanvas {
         self.width = width
         self.height = height
         self.context = context
-        // Flip so that y grows downward, like display pixels.
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: 1, y: -1)
         context.setShouldSmoothFonts(false)
     }
 
-    /// Runs AppKit drawing (text, bezier paths) against the canvas.
     func draw(_ body: () -> Void) {
         let previous = NSGraphicsContext.current
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)

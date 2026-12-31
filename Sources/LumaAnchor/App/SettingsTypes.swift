@@ -3,20 +3,12 @@ import Foundation
 enum TrackingMode: String, Codable, CaseIterable, Identifiable {
     case off, threeDoF, sixDoF
     var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .off: "Off"
-        case .threeDoF: "3DoF"
-        case .sixDoF: "6DoF"
-        }
-    }
 }
 
 enum StabilizationPreset: String, Codable, CaseIterable, Identifiable {
     case off, low, medium, high, custom
     var id: String { rawValue }
     var title: String { self == .custom ? "Tuned to me" : rawValue.capitalized }
-    /// Strengths offered in the window; switching stabilization off is a separate switch.
     static let strengths: [StabilizationPreset] = [.low, .medium, .high, .custom]
 }
 

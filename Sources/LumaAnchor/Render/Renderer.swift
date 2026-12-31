@@ -2,7 +2,6 @@ import Foundation
 import Metal
 import simd
 
-/// Draws the virtual monitor into a render target with one full-screen pass.
 final class Renderer {
     struct Frame {
         var mapping = ScreenMapping()
@@ -10,9 +9,7 @@ final class Renderer {
         var sampling = SamplingMode.bicubic
         var hud: MTLTexture?
         var hudOrigin = SIMD2<Float>(24, 24)
-        /// 0 leaves the picture untouched, 1 is the strongest sharpening.
         var sharpness: Float = 0
-        /// Camera picture drawn around the monitor, head-locked, and how strongly.
         var backdrop: MTLTexture?
         var backdropOpacity: Float = 0
     }
@@ -42,8 +39,6 @@ final class Renderer {
 
     init(device: MTLDevice) throws {
         self.device = device
-        // The shader ships as source and is compiled here, so building the app
-        // does not need Xcode's separate Metal toolchain.
         guard let queue = device.makeCommandQueue(),
               let url = Bundle.main.url(forResource: "Shaders", withExtension: "metal") else {
             throw RendererError.setupFailed("Metal queue or shader source is unavailable")
@@ -81,7 +76,6 @@ final class Renderer {
         placeholder = blankTexture
     }
 
-    /// Encodes one frame into `target`. The caller presents and commits.
     func encode(_ frame: Frame, into target: MTLTexture, commandBuffer: MTLCommandBuffer) {
         var source = frame.source
         if frame.sampling == .mipmapped, let original = frame.source {
@@ -97,12 +91,10 @@ final class Renderer {
             uniforms.visible = frame.mapping.isVisible ? 1 : 0
         }
         if let backdrop = frame.backdrop, frame.backdropOpacity > 0 {
-            // Fill the display with the camera picture, cropping whichever side is too long.
             let display = Float(target.width) / Float(target.height)
             let camera = Float(backdrop.width) / Float(backdrop.height)
             let share = camera > display ? SIMD2(display / camera, 1) : SIMD2(1, camera / display)
             uniforms.backdropOpacity = frame.backdropOpacity
-            // With the room in view the part of the monitor still on the display turns half transparent.
             uniforms.monitorOpacity = 1 - 0.5 * frame.backdropOpacity
             uniforms.backdropMap = SIMD4(share.x, share.y, Float(target.width), Float(target.height))
         }
@@ -126,7 +118,6 @@ final class Renderer {
         encoder.endEncoding()
     }
 
-    /// Capture surfaces have no mip chain, so mip sampling works on a private copy.
     private func mipmapped(copyOf source: MTLTexture, commandBuffer: MTLCommandBuffer) -> MTLTexture? {
         if mipTexture?.width != source.width || mipTexture?.height != source.height {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(

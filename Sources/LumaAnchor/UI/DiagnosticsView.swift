@@ -91,7 +91,6 @@ struct DiagnosticsView: View {
     }
 }
 
-/// Line chart of the gyro noise in degrees per second.
 struct NoiseChart: View {
     let samples: [Float]
 

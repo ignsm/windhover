@@ -2,9 +2,6 @@ import Foundation
 import Metal
 import simd
 
-/// Headless checks run with `LumaAnchor --selftest`: opens no window and
-/// changes no display. Renders off screen and, when the glasses are plugged
-/// in, reads the real tracker through the same per-frame code as the app.
 enum SelfTest {
     static func run() -> Bool {
         print("LumaAnchor self-test, VITURE SDK \(HeadTracker.sdkVersion)")
@@ -46,7 +43,6 @@ enum SelfTest {
         return passed
     }
 
-    /// Runs three seconds of real poses through the frame pipeline at 120 Hz.
     private static func measure(tracker: HeadTracker, sixDoF: Bool, preset: StabilizationPreset) -> Bool {
         var config = RenderConfig()
         config.settings = Settings()

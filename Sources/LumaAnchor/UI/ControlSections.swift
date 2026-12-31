@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Where the screen sits, how large it is and what happens when the head turns away.
 struct ScreenSection: View {
     @Bindable var model: AppModel
 
@@ -22,7 +21,7 @@ struct ScreenSection: View {
                         .help("Largest size at which the whole desktop is in view")
                 }
             }
-            ToggleRow(title: "Close-up  \(model.settings.combo(for: .toggleMagnifier).label)",
+            ToggleRow(title: "Close-up  \(model.settings.shortcutLabel(for: .toggleMagnifier))",
                       caption: "Enlarges the screen to read small details. You see a part of it and look around "
                           + "for the rest.",
                       isOn: $model.settings.magnifierOn)
@@ -35,7 +34,8 @@ struct ScreenSection: View {
                     ChoiceBar(options: [(false, "Stay put"), (true, "Come along")],
                               selection: $model.settings.keepInView)
                     Text(model.settings.keepInView
-                        ? "The screen stays in place until less than half of it is in view, then follows. Look back and it is where it was."
+                        ? "The screen stays in place until most of it is out of view, then follows. "
+                            + "Look back and it is where it was."
                         : "The screen never moves; turn far enough and it is out of view.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -55,7 +55,6 @@ struct ScreenSection: View {
     }
 }
 
-/// Text rendering choice and sharpening.
 struct PictureSection: View {
     @Bindable var model: AppModel
 
@@ -79,13 +78,12 @@ struct PictureSection: View {
     }
 }
 
-/// Stabilization switch, strength and tuning to the wearer.
 struct SteadinessSection: View {
     @Bindable var model: AppModel
 
     var body: some View {
         PanelSection(title: "Steadiness") {
-            ToggleRow(title: "Stabilization  \(model.settings.combo(for: .toggleStabilization).label)",
+            ToggleRow(title: "Stabilization  \(model.settings.shortcutLabel(for: .toggleStabilization))",
                       caption: "Holds the screen still against small head tremor.",
                       isOn: $model.settings.stabilizationEnabled)
             if model.settings.stabilizationEnabled, model.settings.fixedInRoom {

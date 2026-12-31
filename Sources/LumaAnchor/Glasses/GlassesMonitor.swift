@@ -2,13 +2,10 @@ import Foundation
 import IOKit
 import IOKit.usb
 
-/// Watches USB for the glasses and reports when they appear or go away.
 final class GlassesMonitor {
     static let vendorID = 0x35CA
-    /// Luma Ultra product IDs known to the SDK.
     static let productIDs: Set<Int> = [0x1101, 0x1104]
 
-    /// Called on the main thread with the product ID, or nil when unplugged.
     var onChange: ((Int?) -> Void)?
     private(set) var productID: Int?
 
@@ -36,14 +33,6 @@ final class GlassesMonitor {
         refresh()
     }
 
-    func stop() {
-        iterators.forEach { IOObjectRelease($0) }
-        iterators = []
-        if let port { IONotificationPortDestroy(port) }
-        port = nil
-    }
-
-    /// Product ID of the connected glasses, read straight from the USB registry.
     static func connectedProductID() -> Int? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, matching(), &iterator) == KERN_SUCCESS else { return nil }
@@ -59,7 +48,6 @@ final class GlassesMonitor {
         return found
     }
 
-    /// USB device matching ignores a lone vendor ID, so match every USB device and filter by properties.
     private static func matching() -> CFDictionary {
         IOServiceMatching("IOUSBHostDevice")
     }
@@ -69,7 +57,6 @@ final class GlassesMonitor {
         return (value?.takeRetainedValue() as? NSNumber)?.intValue
     }
 
-    /// Notifications re-arm only after the iterator has been emptied.
     private func drain(_ iterator: io_iterator_t) {
         while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
     }

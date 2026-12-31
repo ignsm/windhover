@@ -57,7 +57,6 @@ final class SceneGeometryTests: XCTestCase {
         layout.distance = 2
         let near = Pose(orientation: .identity, position: SIMD3(0, 0, -1))
         let mapping = SceneGeometry.mapping(head: near, anchor: .identity, layout: layout)
-        // Half the distance: 100 display pixels now cover 50 texels.
         assertEqual(mapping.texel(at: SIMD2(1060, 600)), SIMD2(1010, 600), accuracy: 1e-6)
     }
 
@@ -130,7 +129,6 @@ final class LeashTests: XCTestCase {
         Pose(orientation: simd_quatd(yaw: radians(yaw), pitch: radians(pitch)), position: .zero)
     }
 
-    /// Distance from the display centre at which two fifths of the monitor is still in view.
     private func limit(_ layout: SceneLayout) -> SIMD2<Double> {
         layout.displaySize / 2 + layout.pointSize * layout.zoom / 2 * 0.2
     }
@@ -180,7 +178,6 @@ final class VisibleShareTests: XCTestCase {
         layout.zoom = 1
         let size = layout.pointSize
         XCTAssertEqual(SceneGeometry.visibleShare(centre: layout.displayCentre, layout: layout), 1, accuracy: 1e-9)
-        // Centre on the left edge: the right half is on the display.
         XCTAssertEqual(SceneGeometry.visibleShare(centre: SIMD2(0, 600), layout: layout), 0.5, accuracy: 1e-9)
         XCTAssertEqual(SceneGeometry.visibleShare(centre: SIMD2(-size.x, 600), layout: layout), 0, accuracy: 1e-9)
     }

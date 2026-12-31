@@ -1,12 +1,9 @@
 import Foundation
 
-/// Frame rate and frame time over quarter-second windows.
 struct FrameMeter {
     struct Reading {
         var framesPerSecond = 0.0
-        /// Mean CPU time spent preparing and encoding a frame.
         var meanWorkMs = 0.0
-        /// Longest gap between two frames in the window.
         var worstIntervalMs = 0.0
         var window = 0.25
     }
@@ -27,7 +24,6 @@ struct FrameMeter {
         workSum += frameEnd - frameStart
     }
 
-    /// Returns a reading and starts a new window once the current one is full.
     mutating func takeReading(now: Double) -> Reading? {
         guard let start = windowStart, now - start >= Self.windowSeconds, frames > 0 else { return nil }
         let elapsed = now - start

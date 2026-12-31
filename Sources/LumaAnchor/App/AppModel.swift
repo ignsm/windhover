@@ -1,14 +1,10 @@
 import AppKit
-import Metal
 import Observation
 
 enum OutputPhase: Equatable {
-    case idle, starting, showing
-    /// The glasses were unplugged while showing; output resumes when they return.
-    case waitingForGlasses
+    case idle, starting, showing, waitingForGlasses
 }
 
-/// App state and the commands behind the menu panel and the hot keys.
 @MainActor
 @Observable
 final class AppModel {
@@ -20,60 +16,60 @@ final class AppModel {
         }
     }
     var freezePose = false { didSet { pushConfig() } }
+    var isRecordingShortcut = false { didSet { registerHotKeys() } }
     private(set) var phase = OutputPhase.idle
-    private(set) var glassesProductID: Int?
-    private(set) var trackerInfo = TrackerInfo()
-    private(set) var refreshRates: [Int] = []
+    var glassesProductID: Int?
     var diagnostics = DiagnosticsSnapshot()
     var gyroHistory: [Float] = []
-    var lastError: String? {
-        didSet { if let lastError { NSLog("LumaAnchor error: %@", lastError) } }
-    }
-    /// Set when Start failed because macOS has not let the app record the screen.
+    var lastError: String?
     var needsScreenPermission = false
-    /// Whether macOS lets the app move other apps' windows off the glasses display.
     var canRescueWindows = WindowRescue.isAllowed
     var calibration = CalibrationState.idle
     var voiceProblem: String?
     var voiceHeard = ""
-    @ObservationIgnored var isResumingCapture = false
-    @ObservationIgnored var isWarmingUp = false
-    @ObservationIgnored var camera: GlassesCamera?
     var cameraProblem: String?
+    private(set) var refusedShortcuts: Set<AppCommand> = []
 
     @ObservationIgnored let tracker = HeadTracker()
     @ObservationIgnored let trackerQueue = DispatchQueue(label: "lumaanchor.tracker")
+    @ObservationIgnored let voice = VoiceCommands()
     @ObservationIgnored var capture: ScreenCapture?
+    @ObservationIgnored var camera: GlassesCamera?
     @ObservationIgnored var presenter: GlassesPresenter?
+    @ObservationIgnored var session = 0
+    @ObservationIgnored var openedTrackingMode: TrackingMode?
     @ObservationIgnored var displaysArranged = false
+    @ObservationIgnored var isWarmingUp = false
+    @ObservationIgnored var isResumingCapture = false
+    @ObservationIgnored var isAwaitingGlasses = false
     @ObservationIgnored var recentreToken = 0
+    @ObservationIgnored var timer: Timer?
+    @ObservationIgnored var pollCount = 0
+    @ObservationIgnored var talkEnd: Task<Void, Never>?
     @ObservationIgnored private let monitor = GlassesMonitor()
     @ObservationIgnored private let hotKeys = HotKeys()
-    @ObservationIgnored let voice = VoiceCommands()
-    @ObservationIgnored var timer: Timer?
-    @ObservationIgnored var logTick = 0
 
     var glassesConnected: Bool { glassesProductID != nil }
     var isShowing: Bool { phase == .showing }
 
     init() {
         settings = SettingsStore.load()
-        // The unit tests run inside a copy of the app. That copy must not take the shortcuts,
-        // the microphone or the glasses away from the real one, or ask for permissions.
-        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        guard !Self.isHostingTests else { return }
         monitor.onChange = { [weak self] product in self?.glassesChanged(product) }
         monitor.start()
-        hotKeys.onAction = { [weak self] action in self?.perform(action) }
-        hotKeys.onRelease = { [weak self] action in if action == .talk { self?.endTalk() } }
+        hotKeys.onPress = { [weak self] command in self?.perform(command) }
+        hotKeys.onRelease = { [weak self] command in if command == .talk { self?.endTalk() } }
         registerHotKeys()
         setUpVoice()
-        // `--start` begins showing at launch; `--log` writes the readings to the system log.
         if CommandLine.arguments.contains("--start") { Task { await start() } }
-        // Release the glasses and put the displays back when the app quits.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
                                                queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stop() }
+            MainActor.assumeIsolated { self?.releaseGlassesBeforeExit() }
         }
+    }
+
+    private static var isHostingTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
     func toggleOutput() {
@@ -85,16 +81,14 @@ final class AppModel {
         pushConfig()
     }
 
-    /// Positive steps enlarge the monitor, 5% each. With the close-up on they change its size, 25% each.
     func zoom(by steps: Int) {
-        let change = Double(steps) * 0.05
         if settings.magnifierOn {
-            let change = Double(steps.signum()) * 0.25
             let range = Settings.magnifierRange
-            settings.magnifierZoom = min(max(settings.magnifierZoom + change, range.lowerBound), range.upperBound)
+            let next = settings.magnifierZoom + Double(steps.signum()) * 0.25
+            settings.magnifierZoom = min(max(next, range.lowerBound), range.upperBound)
         } else {
             let range = Settings.zoomRange
-            settings.zoom = min(max(settings.zoom + change, range.lowerBound), range.upperBound)
+            settings.zoom = min(max(settings.zoom + Double(steps) * 0.05, range.lowerBound), range.upperBound)
         }
     }
 
@@ -103,17 +97,18 @@ final class AppModel {
         freezePose = false
     }
 
-    func perform(_ action: HotKeyAction) {
-        switch action {
+    func perform(_ command: AppCommand, zoomSteps: Int = 1) {
+        switch command {
         case .recentre: recentre()
-        case .zoomIn: zoom(by: 1)
-        case .zoomOut: zoom(by: -1)
+        case .zoomIn: zoom(by: zoomSteps)
+        case .zoomOut: zoom(by: -zoomSteps)
         case .toggleStabilization: settings.stabilizationEnabled.toggle()
         case .toggleMagnifier: settings.magnifierOn.toggle()
-        case .talk: return beginTalk()
-        case .emergencyStop: stop()
+        case .talk: beginTalk()
+        case .stop: if phase != .idle { stop() }
+        case .start: if phase == .idle { Task { await start() } }
         }
-        presenter?.flash(confirmation(for: action))
+        if let message = confirmation(for: command) { presenter?.flash(message) }
     }
 
     func pushConfig() {
@@ -122,10 +117,6 @@ final class AppModel {
         config.freezePose = freezePose
         config.recentreToken = recentreToken
         config.blank = isWarmingUp
-        if let screen = GlassesDisplay.find().flatMap(GlassesDisplay.screen(for:)) {
-            config.displaySize = SIMD2(Double(screen.frame.width * screen.backingScaleFactor),
-                                       Double(screen.frame.height * screen.backingScaleFactor))
-        }
         presenter?.update(config)
     }
 
@@ -134,43 +125,20 @@ final class AppModel {
         if newPhase == .showing { startTimer() } else { stopTimer() }
     }
 
-    func setTrackerInfo(_ info: TrackerInfo) { trackerInfo = info }
-
-    func refreshDisplayInfo() {
-        refreshRates = GlassesDisplay.find().map(GlassesDisplay.refreshRates(of:)) ?? []
-    }
-
-    private func glassesChanged(_ product: Int?) {
-        glassesProductID = product
-        refreshDisplayInfo()
-        if product == nil, phase == .showing || phase == .starting {
-            teardownOutput()
-            setPhase(.waitingForGlasses)
-        } else if product != nil, phase == .waitingForGlasses {
-            Task { await resumeAfterReconnect() }
-        }
-    }
-
-    private func settingsChanged(from old: Settings) {
-        pushConfig()
-        if settings.shortcuts != old.shortcuts { registerHotKeys() }
-        if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage
-            || settings.voiceHoldToTalk != old.voiceHoldToTalk { syncVoice() }
-        guard phase == .showing else { return }
-        if settings.leanIn != old.leanIn, settings.fixedInRoom {
-            settings.trackingMode = settings.leanIn ? .sixDoF : .threeDoF
+    func registerHotKeys() {
+        guard !isRecordingShortcut else {
+            hotKeys.register([:])
             return
         }
-        if settings.trackingMode != old.trackingMode { reopenTracker() }
-        if settings.content != old.content || settings.captureScale != old.captureScale
-            || settings.showCursor != old.showCursor || settings.effectiveZoom != old.effectiveZoom {
-            Task { await syncCapture() }
-        }
-        if settings.showSurroundings != old.showSurroundings { syncCamera() }
-        if settings.refreshRate != old.refreshRate { Task { await restartOutput() } }
+        var combos: [AppCommand: KeyCombo] = [:]
+        for command in AppCommand.withShortcut { combos[command] = settings.combo(for: command) }
+        refusedShortcuts = hotKeys.register(combos)
     }
 
-    private func registerHotKeys() {
-        hotKeys.register(Dictionary(uniqueKeysWithValues: HotKeyAction.allCases.map { ($0, settings.combo(for: $0)) }))
+    private func releaseGlassesBeforeExit() {
+        stop()
+        let closed = DispatchSemaphore(value: 0)
+        trackerQueue.async { closed.signal() }
+        _ = closed.wait(timeout: .now() + 2)
     }
 }

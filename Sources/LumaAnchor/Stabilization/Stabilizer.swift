@@ -1,11 +1,6 @@
 import Foundation
 import simd
 
-/// Turns the raw head pose into the pose used for rendering.
-/// Stages, each with its own switch in `StabilizationParams`:
-/// One Euro low-pass -> adaptive dead zone -> rest lock.
-/// Nothing here pulls the image back after the head has moved: corrections are
-/// folded in only while the head is moving, in proportion to that movement.
 struct Stabilizer {
     struct Output {
         var pose = Pose.identity
@@ -15,7 +10,6 @@ struct Stabilizer {
         var restNoiseRadians = 0.0
     }
 
-    /// Share of the head's own movement that may be spent on removing the lock offset.
     static let absorbFraction = 0.15
     static let autoDeadZoneRange = radians(0.005)...radians(0.1)
 
@@ -32,7 +26,6 @@ struct Stabilizer {
 
     mutating func reset() { self = Stabilizer() }
 
-    /// 0 at rest, 1 in motion; used to fade the dead zone and the pose prediction.
     static func motionFactor(speed: Double, params: StabilizationParams) -> Double {
         let low = radians(params.restEnterDegPerSec)
         let high = max(radians(params.restExitDegPerSec), low + 1e-6)
@@ -101,8 +94,6 @@ struct Stabilizer {
         return output
     }
 
-    /// Leaves the lock without a jump: the gap between the locked and the live
-    /// pose becomes an offset that later melts away during real head movement.
     private mutating func release(from lockedPose: Pose, orientation: simd_quatd, position: SIMD3<Double>) {
         offset = simd_normalize(lockedPose.orientation * orientation.inverse)
         positionOffset = lockedPose.position - position

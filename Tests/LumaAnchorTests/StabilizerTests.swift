@@ -9,7 +9,6 @@ final class StabilizerTests: XCTestCase {
         Pose(orientation: simd_quatd(yaw: radians(yawDegrees), pitch: 0), position: .zero)
     }
 
-    /// Deterministic noise in -1...1.
     private func noise(_ index: Int) -> Double {
         sin(Double(index) * 12.9898) * 0.6 + sin(Double(index) * 78.233) * 0.4
     }
@@ -56,7 +55,6 @@ final class StabilizerTests: XCTestCase {
             previous = degrees(stabilizer.process(raw: head(yawDegrees: noise(index) * 0.01), speed: radians(0.2),
                                                   dt: dt, params: .medium).pose.orientation.yaw)
         }
-        // Turn at 60 degrees per second for half a second.
         var yaw = 0.0
         var largestStep = 0.0
         for _ in 0..<60 {

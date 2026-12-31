@@ -18,11 +18,7 @@ enum DisplayError: LocalizedError {
     }
 }
 
-/// Finds the glasses among the displays and arranges them next to the Mac
-/// display for the time the app is showing. All changes are made for this app
-/// only, so macOS puts everything back when the app stops or quits.
 enum GlassesDisplay {
-    /// EDID vendor number reported by VITURE glasses.
     static let vendorNumber: UInt32 = 3796
 
     static func onlineDisplays() -> [CGDirectDisplayID] {
@@ -36,7 +32,6 @@ enum GlassesDisplay {
         onlineDisplays().first { CGDisplayVendorNumber($0) == vendorNumber }
     }
 
-    /// The display to capture: the built-in one, else any display that is not the glasses.
     static func sourceDisplay(excluding glasses: CGDirectDisplayID) -> CGDirectDisplayID? {
         let others = onlineDisplays().filter { $0 != glasses }
         return others.first { CGDisplayIsBuiltin($0) != 0 } ?? others.first
@@ -52,7 +47,6 @@ enum GlassesDisplay {
         CGDisplayIsInMirrorSet(display) != 0
     }
 
-    /// Unscaled modes of the glasses panel at its largest size, one per refresh rate.
     static func nativeModes(of display: CGDirectDisplayID) -> [CGDisplayMode] {
         let modes = (CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? [])
             .filter { $0.pixelWidth == $0.width && $0.pixelHeight == $0.height && $0.isUsableForDesktopGUI() }
@@ -64,14 +58,7 @@ enum GlassesDisplay {
         return byRate.keys.sorted().compactMap { byRate[$0] }
     }
 
-    static func refreshRates(of display: CGDirectDisplayID) -> [Int] {
-        nativeModes(of: display).map { Int($0.refreshRate.rounded()) }.filter { $0 > 0 }
-    }
-
-    /// Puts the glasses beside the source display at their native resolution.
-    /// `refreshRate` 0 picks the highest rate the glasses offer.
-    static func arrange(glasses: CGDirectDisplayID, source: CGDirectDisplayID, refreshRate: Int,
-                        manageMirroring: Bool) throws {
+    static func arrange(glasses: CGDirectDisplayID, source: CGDirectDisplayID, manageMirroring: Bool) throws {
         if isMirrored(glasses) || isMirrored(source) {
             guard manageMirroring else { throw DisplayError.stillMirrored }
             try configure { configuration in
@@ -80,10 +67,7 @@ enum GlassesDisplay {
                 }
             }
         }
-        let modes = nativeModes(of: glasses)
-        let mode = modes.first { Int($0.refreshRate.rounded()) == refreshRate } ?? modes.last
-        // The glasses display touches the source only at its bottom-right corner,
-        // so the pointer cannot slide off the desktop onto a display nobody sees.
+        let mode = nativeModes(of: glasses).last
         let bounds = CGDisplayBounds(source)
         try configure { configuration in
             if let mode { CGConfigureDisplayWithDisplayMode(configuration, glasses, mode, nil) }
@@ -92,7 +76,6 @@ enum GlassesDisplay {
         }
     }
 
-    /// Returns the displays to the arrangement saved in System Settings.
     static func restore() {
         CGRestorePermanentDisplayConfiguration()
     }

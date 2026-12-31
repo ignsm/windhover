@@ -1,10 +1,8 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// A key with modifiers, as stored in the settings and registered as a global hot key.
 struct KeyCombo: Codable, Equatable {
     var keyCode: Int
-    /// `NSEvent.ModifierFlags` limited to Control, Option, Shift and Command.
     var modifiers: UInt
     var label: String
 
@@ -22,8 +20,6 @@ struct KeyCombo: Codable, Equatable {
         label = symbols + keyName
     }
 
-    /// Builds a combo from a key press. A function key may stand alone; any other key
-    /// needs Control, Option or Command, or it would be taken away from every other app.
     init?(event: NSEvent) {
         let flags = event.modifierFlags.intersection(Self.allowedModifiers)
         let code = Int(event.keyCode)

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Full-width choice between a few options, drawn as one bar with the chosen option raised.
 struct ChoiceBar<Value: Hashable>: View {
     let options: [(value: Value, title: String)]
     @Binding var selection: Value
@@ -32,7 +31,6 @@ struct ChoiceBar<Value: Hashable>: View {
     }
 }
 
-/// Large button of the control window: filled for the main action, outlined otherwise.
 struct PanelButtonStyle: ButtonStyle {
     var fill: Color?
     @Environment(\.isEnabled) private var isEnabled

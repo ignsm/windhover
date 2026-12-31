@@ -1,7 +1,7 @@
 import Foundation
 
-enum VoiceCommand: String, CaseIterable {
-    case recentre, zoomIn, zoomOut, toggleStabilization, stop, start
+extension AppCommand {
+    static let spoken: [AppCommand] = [.recentre, .zoomIn, .zoomOut, .toggleStabilization, .stop, .start]
 }
 
 enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
@@ -14,12 +14,11 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
         Locale.preferredLanguages.first?.hasPrefix("ru") == true ? .russian : .english
     }
 
-    /// The word that must come before a command, and how the recogniser may spell it.
     var wakeWords: [String] {
         self == .english ? ["luma", "looma", "lumar", "luna"] : ["люма", "лума", "люмо", "юма"]
     }
 
-    var phrases: [(command: VoiceCommand, words: [String])] {
+    var phrases: [(command: AppCommand, words: [String])] {
         switch self {
         case .english: [
             (.zoomOut, ["zoom out", "farther", "further", "smaller", "push back"]),
@@ -40,22 +39,16 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// One example phrase per command, for the settings screen.
-    var examples: [(command: VoiceCommand, phrase: String)] {
+    var examples: [(command: AppCommand, phrase: String)] {
         let wake = self == .english ? "Luma" : "Люма"
         return phrases.map { ($0.command, "\(wake), \($0.words[0])") }
     }
 }
 
-/// Finds commands in a transcript that keeps growing as the recogniser hears
-/// more. A command counts only right after the wake word, and each wake word
-/// fires at most once however often the transcript is revised.
 struct VoiceCommandParser {
     let language: VoiceLanguage
-    /// Off when a held key already says the words are meant for the app.
     var needsWakeWord = true
     private var handledWakeWords = 0
-    /// Transcript up to the end of the last command acted on.
     private var handledText = ""
 
     init(language: VoiceLanguage, needsWakeWord: Bool = true) {
@@ -63,18 +56,16 @@ struct VoiceCommandParser {
         self.needsWakeWord = needsWakeWord
     }
 
-    /// Call when a new recognition task starts with an empty transcript.
     mutating func reset() {
         handledWakeWords = 0
         handledText = ""
     }
 
-    mutating func consume(_ transcript: String) -> [VoiceCommand] {
+    mutating func consume(_ transcript: String) -> [AppCommand] {
         let text = transcript.lowercased()
         let wakes = wakePositions(in: text)
-        // After a pause the recogniser may begin a new transcript; what was handled in the old one is gone.
         if !text.hasPrefix(handledText) { reset() }
-        var commands: [VoiceCommand] = []
+        var commands: [AppCommand] = []
         for (index, wake) in wakes.enumerated() where index >= handledWakeWords {
             let end = index + 1 < wakes.count ? wakes[index + 1].lowerBound : text.endIndex
             guard let command = command(in: text[wake.upperBound..<end]) else { break }
@@ -95,7 +86,6 @@ struct VoiceCommandParser {
                 start = range.upperBound
             }
         }
-        // Spellings overlap ("lumar" holds "luma"), so keep one match per spoken word: the longest.
         let ordered = found.sorted {
             $0.lowerBound != $1.lowerBound ? $0.lowerBound < $1.lowerBound : $0.upperBound > $1.upperBound
         }
@@ -106,10 +96,9 @@ struct VoiceCommandParser {
         return distinct
     }
 
-    /// The command whose phrase comes first within a few words of the wake word.
-    private func command(in tail: Substring) -> VoiceCommand? {
+    private func command(in tail: Substring) -> AppCommand? {
         let window = tail.prefix(40)
-        var best: (position: Substring.Index, command: VoiceCommand)?
+        var best: (position: Substring.Index, command: AppCommand)?
         for entry in language.phrases {
             for word in entry.words {
                 guard let range = window.range(of: word) else { continue }

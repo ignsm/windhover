@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Labelled slider with the current value on the right and an optional note below.
 struct SliderRow: View {
     let title: String
     @Binding var value: Double

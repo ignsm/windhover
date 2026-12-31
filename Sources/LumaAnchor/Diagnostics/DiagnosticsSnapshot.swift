@@ -1,6 +1,5 @@
 import Foundation
 
-/// One reading of the render loop, published a few times a second for the UI.
 struct DiagnosticsSnapshot: Equatable {
     var framesPerSecond = 0.0
     var frameTimeMs = 0.0
@@ -13,7 +12,6 @@ struct DiagnosticsSnapshot: Equatable {
     var imuRateHz = 0.0
     var headSpeedDegPerSec = 0.0
 
-    /// Yaw, pitch, roll in degrees and position in millimetres.
     var rawAngles = SIMD3<Double>(repeating: 0)
     var filteredAngles = SIMD3<Double>(repeating: 0)
     var rawPositionMM = SIMD3<Double>(repeating: 0)
@@ -34,7 +32,6 @@ struct DiagnosticsSnapshot: Equatable {
 }
 
 extension DiagnosticsSnapshot {
-    /// Short lines for the in-glasses overlay.
     var overlayLines: [String] {
         let state = isFrozen ? "FROZEN" : isLocked ? "LOCKED" : isResting ? "REST" : "MOTION"
         return [

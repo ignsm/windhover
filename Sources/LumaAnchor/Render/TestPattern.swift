@@ -1,8 +1,6 @@
 import AppKit
 import Metal
 
-/// Still image for judging sharpness and shimmer: 1 px lines, checkerboards,
-/// small text and interface-like shapes. Every edge sits on a whole pixel.
 enum TestPattern {
     static let size = (width: 1920, height: 1200)
 
@@ -36,7 +34,6 @@ enum TestPattern {
         canvas.text("LumaAnchor test pattern  1920 x 1200", at: CGPoint(x: 40, y: 24), font: label, color: dim)
     }
 
-    /// Bands of 1 px lines with growing gaps, horizontal and vertical.
     private static func drawLines(_ canvas: BitmapCanvas, origin: CGPoint) {
         canvas.text("1 px lines, gap 1 / 2 / 3 / 4 px", at: origin, font: label, color: dim)
         var x = origin.x
@@ -84,7 +81,6 @@ enum TestPattern {
                     color: .black)
     }
 
-    /// Shapes with the proportions of ordinary controls: 1 px borders, rounded corners, rows.
     private static func drawInterface(_ canvas: BitmapCanvas, origin: CGPoint) {
         canvas.text("Interface elements", at: origin, font: label, color: dim)
         let panel = CGRect(x: origin.x, y: origin.y + 28, width: 1160, height: 420)

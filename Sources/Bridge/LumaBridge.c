@@ -13,9 +13,9 @@ int xr_device_provider_get_glasses_version(XRDeviceProviderHandle handle, char* 
 
 #define HISTORY_CAPACITY 1024
 #define BLOCK_SAMPLES 10
-#define SPEED_TAU 0.025      // s, low-pass of the angular speed
-#define BIAS_TAU 4.0         // s, bias follows the gyro only while still
-#define BIAS_GATE 0.05f      // rad/s, above this the head is moving
+#define SPEED_TAU 0.025
+#define BIAS_TAU 4.0
+#define BIAS_GATE 0.05f
 
 static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
 static LAImuState gState;
@@ -44,7 +44,6 @@ static void on_imu(float* imu, double timestamp) {
     if (dt <= 0 || dt > 0.1) dt = 0.001;
     gPrevTimestamp = timestamp;
     gState.imuCount++;
-    gState.imuTimestamp = timestamp;
     if (gState.imuCount > 1 && timestamp > gFirstTimestamp)
         gState.imuRate = (double)(gState.imuCount - 1) / (timestamp - gFirstTimestamp);
 
@@ -52,7 +51,6 @@ static void on_imu(float* imu, double timestamp) {
     float biasAlpha = (float)(dt / (BIAS_TAU + dt));
     double blockSq = 0, smoothedSq = 0;
     for (int i = 0; i < 3; i++) {
-        gState.accel[i] = imu[i];
         float g = imu[3 + i];
         gState.gyro[i] = g;
         float corrected = g - gState.gyroBias[i];
@@ -76,9 +74,6 @@ static void on_imu(float* imu, double timestamp) {
 
 static void on_vsync(double timestamp) {
     (void)timestamp;
-    os_unfair_lock_lock(&gLock);
-    gState.vsyncCount++;
-    os_unfair_lock_unlock(&gLock);
 }
 
 const char* la_sdk_version(void) { return GetVersionString(); }
@@ -126,13 +121,6 @@ int la_pose(LAHandle handle, double predictSeconds, LAPose* out) {
     out->status = status;
     out->rc = rc;
     return rc;
-}
-
-int la_reset_origin(LAHandle handle) {
-    float pose[7];
-    int rc = xr_device_provider_get_gl_pose_carina(handle, pose, 0.0, NULL);
-    if (rc != VITURE_GLASSES_SUCCESS) return rc;
-    return xr_device_provider_reset_origin_carina(handle, pose);
 }
 
 void la_imu_state(LAImuState* out) {

@@ -2,15 +2,15 @@
 using namespace metal;
 
 struct Uniforms {
-    float3x3 mapping;      // display pixel -> source texel (homogeneous)
-    float2 textureSize;    // texels
-    int samplingMode;      // 0 nearest, 1 bilinear, 2 sharp bilinear, 3 bicubic, 4 mipmapped
+    float3x3 mapping;
+    float2 textureSize;
+    int samplingMode;
     int visible;
-    float4 hudRect;        // x, y, width, height in display pixels; width 0 = hidden
-    float sharpness;       // 0 = off
-    float backdropOpacity; // 0 = black around the monitor, 1 = camera picture
-    float monitorOpacity;  // 1 = solid; lower lets the camera picture show through the monitor
-    float4 backdropMap;    // xy: share of the camera picture shown, zw: display size in pixels
+    float4 hudRect;
+    float sharpness;
+    float backdropOpacity;
+    float monitorOpacity;
+    float4 backdropMap;
 };
 
 struct VertexOut {
@@ -49,7 +49,6 @@ static float4 sampleBicubic(texture2d<float> source, sampler linearSampler, floa
     return saturate(result);
 }
 
-// Nearest inside a texel, a one-pixel-wide linear ramp between texels.
 static float4 sampleSharpBilinear(texture2d<float> source, sampler linearSampler,
                                   float2 texel, float2 size, float2 texelsPerPixel) {
     float2 scale = max(1.0 / max(texelsPerPixel, float2(1e-6)), float2(1.0));
@@ -60,9 +59,6 @@ static float4 sampleSharpBilinear(texture2d<float> source, sampler linearSampler
     return source.sample(linearSampler, (base + f) / size, level(0));
 }
 
-// Contrast-adaptive sharpening on the display grid: boosts the centre against
-// its four neighbours, less where contrast is already high, and never beyond
-// the local range, so letters get crisper edges without halos.
 static float3 sharpen(texture2d<float> source, sampler linearSampler, float3 centre, float2 texel, float2 size,
                       float2 ddx, float2 ddy, float amount) {
     float3 a = source.sample(linearSampler, (texel - ddy) / size, level(0)).rgb;
@@ -77,7 +73,6 @@ static float3 sharpen(texture2d<float> source, sampler linearSampler, float3 cen
     return clamp(result, low, high);
 }
 
-// Box filter over the pixel footprint: an n x n grid of bilinear taps.
 static float4 sampleArea(texture2d<float> source, sampler linearSampler, float2 texel, float2 size,
                          float2 ddx, float2 ddy, float shrink) {
     int n = clamp(int(ceil(shrink - 0.05)), 2, 8);
@@ -115,8 +110,7 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
             float2 uv = texel / u.textureSize;
             float4 sampled;
             float shrink = max(texelsPerPixel.x, texelsPerPixel.y);
-            // Minification: average the whole pixel footprint, whatever the chosen filter,
-            // so a pushed-back monitor stays sharp without shimmer.
+
             int mode = (shrink > 1.05 && u.samplingMode != 0 && u.samplingMode != 4) ? 5 : u.samplingMode;
             switch (mode) {
             case 5:
@@ -156,7 +150,7 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
         float2 local = pixel - u.hudRect.xy;
         if (local.x >= 0.0 && local.y >= 0.0 && local.x < u.hudRect.z && local.y < u.hudRect.w) {
             float4 overlay = hud.read(uint2(local));
-            color = color * (1.0 - overlay.a) + overlay.rgb;  // overlay is premultiplied
+            color = color * (1.0 - overlay.a) + overlay.rgb;
         }
     }
     return float4(color, 1.0);

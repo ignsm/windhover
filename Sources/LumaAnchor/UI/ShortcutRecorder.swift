@@ -1,42 +1,62 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
-/// Row that shows a shortcut and lets the user record a new one.
 struct ShortcutRow: View {
-    let action: HotKeyAction
+    let command: AppCommand
     @Bindable var model: AppModel
     @State private var isRecording = false
     @State private var monitor: Any?
+    @State private var clash: AppCommand?
 
     var body: some View {
-        LabeledContent(action.title) {
-            HStack(spacing: 8) {
-                Text(isRecording ? "Press the keys…" : model.settings.combo(for: action).label)
-                    .monospaced()
-                    .foregroundStyle(isRecording ? .primary : .secondary)
-                Button(isRecording ? "Cancel" : "Change") { isRecording ? stop() : record() }
-                    .controlSize(.small)
+        LabeledContent(command.title) {
+            VStack(alignment: .trailing, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(isRecording ? "Press the keys…" : model.settings.shortcutLabel(for: command))
+                        .monospaced()
+                        .foregroundStyle(isRecording ? .primary : .secondary)
+                    Button(isRecording ? "Cancel" : "Change") { isRecording ? stop() : record() }
+                        .controlSize(.small)
+                }
+                if let problem {
+                    Text(problem).font(.caption).foregroundStyle(.red)
+                }
             }
         }
         .onDisappear(perform: stop)
     }
 
+    private var problem: String? {
+        if let clash { return "Already used for “\(clash.title)”" }
+        return model.refusedShortcuts.contains(command) ? "Taken by another app" : nil
+    }
+
     private func record() {
+        clash = nil
         isRecording = true
+        model.isRecordingShortcut = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if event.keyCode == 53 {  // Escape cancels
+            if Int(event.keyCode) == kVK_Escape {
                 stop()
             } else if let combo = KeyCombo(event: event) {
-                model.settings.shortcuts[action.id] = combo
-                stop()
+                assign(combo)
             }
             return nil
         }
     }
 
+    private func assign(_ combo: KeyCombo) {
+        clash = AppCommand.withShortcut.first { $0 != command && model.settings.combo(for: $0) == combo }
+        if clash == nil { model.settings.shortcuts[command.id] = combo }
+        stop()
+    }
+
     private func stop() {
+        guard isRecording else { return }
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         isRecording = false
+        model.isRecordingShortcut = false
     }
 }

@@ -4,7 +4,6 @@ import simd
 
 struct TrackerSample {
     var pose: Pose
-    /// False while the 6DoF tracker is still converging.
     var isStable: Bool
 }
 
@@ -33,13 +32,13 @@ enum TrackerError: LocalizedError {
     }
 }
 
-/// Owns the SDK connection. `sample` is safe to call from the render thread
-/// while `open` and `close` run elsewhere.
-final class HeadTracker {
-    private let handle = OSAllocatedUnfairLock<UnsafeMutableRawPointer?>(initialState: nil)
-    private(set) var info = TrackerInfo()
+final class HeadTracker: @unchecked Sendable {
+    private let handle = OSAllocatedUnfairLock<UnsafeMutableRawPointer?>(uncheckedState: nil)
+    private let details = OSAllocatedUnfairLock(initialState: TrackerInfo())
 
-    var isOpen: Bool { handle.withLock { $0 != nil } }
+    var info: TrackerInfo { details.withLock { $0 } }
+
+    var isOpen: Bool { handle.withLockUnchecked { $0 != nil } }
 
     static var sdkVersion: String { String(cString: la_sdk_version()) }
 
@@ -51,21 +50,21 @@ final class HeadTracker {
         var firmware = [CChar](repeating: 0, count: 128)
         let opened = la_open(Int32(productID), sixDoF ? 1 : 0, cache, &code, &firmware, Int32(firmware.count))
         guard let opened else { throw TrackerError.openFailed(code: code) }
-        info = TrackerInfo(sdkVersion: Self.sdkVersion, firmware: String(cString: firmware), is6DoF: sixDoF)
-        handle.withLock { $0 = opened }
+        let opening = TrackerInfo(sdkVersion: Self.sdkVersion, firmware: String(cString: firmware), is6DoF: sixDoF)
+        details.withLock { $0 = opening }
+        handle.withLockUnchecked { $0 = opened }
     }
 
     func close() {
-        let previous = handle.withLock { current -> UnsafeMutableRawPointer? in
+        let previous = handle.withLockUnchecked { current -> UnsafeMutableRawPointer? in
             defer { current = nil }
             return current
         }
         la_close(previous)
     }
 
-    /// Fused head pose, predicted `prediction` seconds ahead. Nil when the SDK has no pose.
     func sample(prediction: Double) -> TrackerSample? {
-        handle.withLock { pointer -> TrackerSample? in
+        handle.withLockUnchecked { pointer -> TrackerSample? in
             guard let pointer else { return nil }
             var raw = LAPose()
             guard la_pose(pointer, prediction, &raw) == 0 else { return nil }
@@ -78,14 +77,12 @@ final class HeadTracker {
         }
     }
 
-    /// Angular speed and sample counters from the 1 kHz IMU stream.
     func imuState() -> LAImuState {
         var state = LAImuState()
         la_imu_state(&state)
         return state
     }
 
-    /// Newest gyro-noise samples at 100 Hz, rad/s, oldest first.
     func gyroHistory(count: Int) -> [Float] {
         var buffer = [Float](repeating: 0, count: count)
         let filled = la_gyro_history(&buffer, Int32(count))

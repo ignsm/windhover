@@ -2,8 +2,6 @@ import Foundation
 import Metal
 import simd
 
-/// Off-screen proof that the picture reaches the display unchanged whenever
-/// the geometry allows it: head-locked, pixel-snapped flat pan, 2:1 downscale.
 enum RenderSelfTest {
     static func run() throws -> Bool {
         guard let device = MTLCreateSystemDefaultDevice(), let canvas = TestPattern.makeCanvas(),
@@ -21,7 +19,6 @@ enum RenderSelfTest {
             passed = report("head-locked 1:1, \(mode.title)", mismatches(output, reference, shift: .zero)) && passed
         }
 
-        // Head turned 3.1 degrees right and 1.3 up, picture panned and snapped to whole pixels.
         layout.projection = .flatPan
         layout.rollCompensation = false
         let anchor = Pose.identity
@@ -39,7 +36,6 @@ enum RenderSelfTest {
             passed = report("flat pan snap is available", 1) && passed
         }
 
-        // Native 2x capture shown at 100%: the area filter must give back the 1x picture.
         if let doubled = doubledTexture(from: reference, device: device) {
             var retina = SceneLayout()
             retina.textureSize = SIMD2(Double(doubled.width), Double(doubled.height))
@@ -84,7 +80,6 @@ enum RenderSelfTest {
         return data
     }
 
-    /// Counts colour values that differ where `output` pixel (x, y) should show `reference` pixel (x, y) + shift.
     private static func mismatches(_ output: [UInt8], _ reference: [UInt8], shift: SIMD2<Int>) -> Int {
         var count = 0
         for y in 0..<height {

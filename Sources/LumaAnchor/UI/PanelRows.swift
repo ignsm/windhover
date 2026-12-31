@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Titled group of rows in the control panel, separated from its neighbours by space alone.
 struct PanelSection<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
@@ -16,7 +15,6 @@ struct PanelSection<Content: View>: View {
     }
 }
 
-/// Switch with a title on the left and a plain explanation below.
 struct ToggleRow: View {
     let title: String
     let caption: String
@@ -37,7 +35,6 @@ struct ToggleRow: View {
     }
 }
 
-/// Title above a full-width control.
 struct StackedRow<Content: View>: View {
     let title: String
     var value: String?

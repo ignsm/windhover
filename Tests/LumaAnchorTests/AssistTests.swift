@@ -7,7 +7,6 @@ final class VoiceCommandParserTests: XCTestCase {
         var parser = VoiceCommandParser(language: .russian)
         XCTAssertEqual(parser.consume("люма центр"), [.recentre])
         XCTAssertEqual(parser.consume("люма центр"), [])
-        // After a pause the recogniser begins a new transcript without the earlier words.
         XCTAssertEqual(parser.consume("люма"), [])
         XCTAssertEqual(parser.consume("люма ближе"), [.zoomIn])
     }
@@ -50,7 +49,7 @@ final class VoiceCommandParserTests: XCTestCase {
 
     func testEveryCommandHasAnExampleInBothLanguages() {
         for language in VoiceLanguage.allCases {
-            XCTAssertEqual(Set(language.examples.map(\.command)), Set(VoiceCommand.allCases))
+            XCTAssertEqual(Set(language.examples.map(\.command)), Set(AppCommand.spoken))
             for example in language.examples {
                 var parser = VoiceCommandParser(language: language)
                 XCTAssertEqual(parser.consume(example.phrase), [example.command], example.phrase)
@@ -76,19 +75,18 @@ final class CalibratorTests: XCTestCase {
     }
 
     func testShakierHeadGetsWiderThresholdsWithinLimits() {
-        let calm = Calibrator.parameters(for: StillnessMeasurement(typicalSpeed: 0.8, wander: 0.06, sampleCount: 500))
-        let shaky = Calibrator.parameters(for: StillnessMeasurement(typicalSpeed: 2.5, wander: 0.2, sampleCount: 500))
+        let calm = Calibrator.parameters(for: StillnessMeasurement(typicalSpeed: 0.8, wander: 0.06))
+        let shaky = Calibrator.parameters(for: StillnessMeasurement(typicalSpeed: 2.5, wander: 0.2))
         XCTAssertGreaterThan(shaky.restEnterDegPerSec, calm.restEnterDegPerSec)
         XCTAssertGreaterThan(shaky.lockBreakDegrees, calm.lockBreakDegrees)
         XCTAssertGreaterThan(shaky.restExitDegPerSec, shaky.restEnterDegPerSec)
-        let wild = Calibrator.parameters(for: StillnessMeasurement(typicalSpeed: 90, wander: 30, sampleCount: 500))
+        let wild = Calibrator.parameters(for: StillnessMeasurement(typicalSpeed: 90, wander: 30))
         XCTAssertEqual(wild.restEnterDegPerSec, 5)
         XCTAssertEqual(wild.lockBreakDegrees, 0.6)
     }
 
-    /// The fitted lock holds through the measured tremor and still opens on a real turn.
     func testFittedLockSurvivesTheMeasuredTremor() {
-        let measurement = StillnessMeasurement(typicalSpeed: 1.8, wander: 0.15, sampleCount: 500)
+        let measurement = StillnessMeasurement(typicalSpeed: 1.8, wander: 0.15)
         let params = Calibrator.parameters(for: measurement)
         var stabilizer = Stabilizer()
         let dt = 1.0 / 120

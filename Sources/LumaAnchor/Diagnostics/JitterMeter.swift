@@ -1,14 +1,9 @@
 import Foundation
 import simd
 
-/// Measures how much a point on the display wanders over a short window.
-/// Fed with the projected monitor centre in display pixels, it gives the
-/// micro-jitter the eye would see with the head held still.
 struct JitterMeter {
     struct Reading: Equatable {
-        /// RMS distance from the window mean, pixels.
         var rms = 0.0
-        /// Largest extent of the cloud along either axis, pixels.
         var peakToPeak = 0.0
     }
 

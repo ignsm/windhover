@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Switches and values of every stabilisation mechanism. Editing any of them
-/// copies the current preset into Custom, so a preset is never changed in place.
 struct StabilizationSettingsView: View {
     @Bindable var model: AppModel
 
@@ -31,14 +29,14 @@ struct StabilizationSettingsView: View {
 
         Section("Rest and motion") {
             Toggle("Detect rest with hysteresis", isOn: param(\.hysteresisEnabled))
-            SliderRow(title: "Enter rest below", value: param(\.restEnterDegPerSec), range: 0.2...5, format: "%.1f",
+            SliderRow(title: "Enter rest below", value: param(\.restEnterDegPerSec), range: StabilizationParams.restEnterRange, format: "%.1f",
                       unit: "°/s")
-            SliderRow(title: "Leave rest above", value: param(\.restExitDegPerSec), range: 0.5...10, format: "%.1f",
+            SliderRow(title: "Leave rest above", value: param(\.restExitDegPerSec), range: StabilizationParams.restExitRange, format: "%.1f",
                       unit: "°/s")
             SliderRow(title: "Time under the threshold", value: param(\.restDwellSeconds), range: 0.05...1,
                       format: "%.2f", unit: "s")
             Toggle("Freeze the picture while at rest", isOn: param(\.lockEnabled))
-            SliderRow(title: "Release the freeze after", value: param(\.lockBreakDegrees), range: 0.03...0.5,
+            SliderRow(title: "Release the freeze after", value: param(\.lockBreakDegrees), range: StabilizationParams.lockBreakRange,
                       format: "%.2f", unit: "°")
             Toggle("Snap to whole pixels while at rest", isOn: param(\.pixelSnapEnabled))
             Toggle("No pose prediction while at rest", isOn: param(\.adaptivePrediction))

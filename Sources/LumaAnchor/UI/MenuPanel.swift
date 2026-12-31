@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// Control panel, shown in the main window and from the menu bar icon.
 struct MenuPanel: View {
     @Bindable var model: AppModel
     @Environment(\.openWindow) private var openWindow
     @State private var confirmsReset = false
 
-    /// Height of the panel; nil lets the window decide and the user resize it.
     var fixedHeight: CGFloat?
 
     var body: some View {
@@ -32,7 +30,6 @@ struct MenuPanel: View {
         .frame(minHeight: 320, idealHeight: fixedHeight ?? 560, maxHeight: fixedHeight ?? .infinity)
     }
 
-    /// Status, Start and Recenter stay in place while everything else scrolls.
     private var top: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
@@ -42,7 +39,7 @@ struct MenuPanel: View {
                 }
                 .buttonStyle(PanelButtonStyle(fill: model.phase == .idle ? .accentColor : .red))
                 .disabled(model.phase == .idle && !model.glassesConnected)
-                Button("Recenter  \(model.settings.combo(for: .recentre).label)", action: model.recentre)
+                Button("Recenter  \(model.settings.shortcutLabel(for: .recentre))", action: model.recentre)
                     .buttonStyle(PanelButtonStyle())
                     .disabled(!model.isShowing || model.settings.trackingMode == .off)
             }
@@ -83,7 +80,8 @@ struct MenuPanel: View {
                 .foregroundStyle(.red)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        if model.settings.voiceEnabled || model.phase == .idle || model.needsScreenPermission
+        if model.settings.voiceEnabled || (model.phase == .idle && model.glassesConnected)
+            || model.needsScreenPermission
             || model.lastError != nil
             || (model.isShowing && !model.canRescueWindows) {
             Divider()
@@ -123,7 +121,7 @@ struct MenuPanel: View {
 
     private var voiceIdleText: String {
         model.settings.voiceHoldToTalk
-            ? "Hold \(model.settings.combo(for: .talk).label) and say a command."
+            ? "Hold \(model.settings.shortcutLabel(for: .talk)) and say a command."
             : "Listening. Nothing heard yet."
     }
 

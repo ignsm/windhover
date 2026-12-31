@@ -1,6 +1,3 @@
-// Hardware probe: opens the glasses through the VITURE SDK and reports what
-// actually works on the connected firmware (raw IMU, fused pose, 6DoF).
-// Usage: probe <is_6dof 0|1> <seconds> <cache_dir>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>

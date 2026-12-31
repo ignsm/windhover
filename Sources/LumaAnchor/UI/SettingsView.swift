@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Settings window: everything that is set once and then left alone.
 struct SettingsView: View {
     @Bindable var model: AppModel
 
@@ -18,7 +17,7 @@ struct SettingsView: View {
             tab("Stabilization", "scope") { StabilizationSettingsView(model: model) }
             tab("Shortcuts", "keyboard") {
                 Section {
-                    ForEach(HotKeyAction.allCases) { ShortcutRow(action: $0, model: model) }
+                    ForEach(AppCommand.withShortcut) { ShortcutRow(command: $0, model: model) }
                 } footer: {
                     Text("Press Change, then the keys. A function key works alone; other keys need ⌃, ⌥ or ⌘.")
                 }
@@ -37,7 +36,6 @@ struct SettingsView: View {
     }
 }
 
-/// Values that rarely need touching: optics, timing and how the desktop is read.
 struct ExpertSettings: View {
     @Bindable var model: AppModel
 

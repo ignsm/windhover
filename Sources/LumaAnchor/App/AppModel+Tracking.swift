@@ -1,48 +1,47 @@
-import AppKit
-import Metal
+import Foundation
 
 extension AppModel {
     func openTracker() async throws {
-        let tracker = tracker
-        guard settings.trackingMode != .off, let product = glassesProductID else {
-            trackerQueue.async { tracker.close() }
+        let mode = settings.trackingMode
+        guard mode != .off, let product = glassesProductID else {
+            closeTracker()
             return
         }
-        let sixDoF = settings.trackingMode == .sixDoF
-        let info: TrackerInfo = try await withCheckedThrowingContinuation { continuation in
+        let tracker = tracker
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             trackerQueue.async {
-                do {
-                    try tracker.open(productID: product, sixDoF: sixDoF)
-                    continuation.resume(returning: tracker.info)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
+                continuation.resume(with: Result { try tracker.open(productID: product, sixDoF: mode == .sixDoF) })
             }
         }
-        setTrackerInfo(info)
+        openedTrackingMode = mode
+    }
+
+    func closeTracker() {
+        openedTrackingMode = nil
+        let tracker = tracker
+        trackerQueue.async { tracker.close() }
     }
 
     func reopenTracker() {
+        let mine = session
         Task {
             do {
                 try await openTracker()
-                recentreWhenSettled()
+                guard mine == session else { return }
+                recentreWhenSettled(session: mine)
             } catch {
                 lastError = error.localizedDescription
             }
         }
     }
 
-    /// A freshly started tracker spends its first moments aligning to gravity, and a
-    /// centre taken then ends up off to one side. Waits until the reported orientation
-    /// stops drifting while the gyroscope says the head is still, three seconds at most.
-    func waitForTrackerToSettle() async {
+    func waitForTrackerToSettle(session mine: Int) async {
         guard settings.trackingMode != .off, tracker.isOpen else { return }
         var previous = tracker.sample(prediction: 0)?.pose.orientation
         var calmChecks = 0
         for _ in 0..<30 {
             try? await Task.sleep(for: .milliseconds(100))
-            guard phase == .starting else { return }
+            guard mine == session else { return }
             guard let current = tracker.sample(prediction: 0)?.pose.orientation else {
                 calmChecks = 0
                 continue
@@ -55,13 +54,12 @@ extension AppModel {
         }
     }
 
-    /// After the tracker is reopened while showing: recentre at once and again when it has settled.
-    func recentreWhenSettled() {
+    private func recentreWhenSettled(session mine: Int) {
         recentre()
         Task {
             for delay in [0.5, 1.0] {
                 try? await Task.sleep(for: .seconds(delay))
-                guard isShowing else { return }
+                guard mine == session, isShowing else { return }
                 recentre()
             }
         }

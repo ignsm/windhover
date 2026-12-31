@@ -1,8 +1,7 @@
 import AVFoundation
+import os
 import Speech
 
-/// Listens for spoken commands. Recognition runs on this Mac only: requests
-/// are marked on-device, and listening does not start if that is unavailable.
 final class VoiceCommands {
     enum Problem: LocalizedError {
         case microphoneDenied, speechDenied, onDeviceUnavailable(VoiceLanguage), audio(String)
@@ -12,34 +11,44 @@ final class VoiceCommands {
             case .microphoneDenied:
                 "Microphone access is off. Allow LumaAnchor in System Settings → Privacy & Security → Microphone."
             case .speechDenied:
-                "Speech recognition is off. Allow LumaAnchor in System Settings → Privacy & Security → Speech Recognition."
+                "Speech recognition is off. Allow LumaAnchor in System Settings → Privacy & Security → "
+                    + "Speech Recognition."
             case .onDeviceUnavailable(let language):
-                "On-device recognition for \(language.title) is not installed. Turn on Dictation for this language in System Settings → Keyboard."
+                "On-device recognition for \(language.title) is not installed. Turn on Dictation for this "
+                    + "language in System Settings → Keyboard."
             case .audio(let reason): "The microphone could not be started: \(reason)"
             }
         }
     }
 
-    /// Both are called on the main thread.
-    var onCommand: ((VoiceCommand) -> Void)?
+    var onCommand: ((AppCommand) -> Void)?
     var onProblem: ((Problem?) -> Void)?
-    /// The latest words the recogniser made out, for checking that it hears at all.
     var onHeard: ((String) -> Void)?
 
     private let engine = AVAudioEngine()
+    private let request = OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>(uncheckedState: nil)
     private var recognizer: SFSpeechRecognizer?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var parser = VoiceCommandParser(language: .english)
     private var generation = 0
-    private var needsWakeWord = true
-    private var lastCommand: (command: VoiceCommand, time: Date)?
+    private var hasTap = false
+    private var lastCommand: (command: AppCommand, time: Date)?
+    private var engineObserver: NSObjectProtocol?
     private(set) var isListening = false
+
+    init() {
+        engineObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in self?.restartAfterDeviceChange() }
+    }
+
+    deinit {
+        if let engineObserver { NotificationCenter.default.removeObserver(engineObserver) }
+    }
 
     func start(language: VoiceLanguage, needsWakeWord: Bool = true) {
         stop()
-        self.needsWakeWord = needsWakeWord
-        generation += 1
+        parser = VoiceCommandParser(language: language, needsWakeWord: needsWakeWord)
         let current = generation
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             guard granted else { return self.report(.microphoneDenied, generation: current) }
@@ -47,7 +56,7 @@ final class VoiceCommands {
                 DispatchQueue.main.async {
                     guard current == self.generation else { return }
                     guard status == .authorized else { return self.report(.speechDenied, generation: current) }
-                    self.begin(language: language)
+                    self.begin()
                 }
             }
         }
@@ -58,31 +67,36 @@ final class VoiceCommands {
         isListening = false
         task?.cancel()
         task = nil
-        request?.endAudio()
-        request = nil
-        if engine.isRunning {
-            engine.stop()
-            engine.inputNode.removeTap(onBus: 0)
-        }
+        endRequest()
+        removeTap()
+        engine.stop()
     }
 
-    private func begin(language: VoiceLanguage) {
+    private func restartAfterDeviceChange() {
+        guard isListening, !engine.isRunning else { return }
+        start(language: parser.language, needsWakeWord: parser.needsWakeWord)
+    }
+
+    private func begin() {
+        let language = parser.language
         guard let recognizer = SFSpeechRecognizer(locale: language.locale), recognizer.supportsOnDeviceRecognition else {
             return report(.onDeviceUnavailable(language), generation: generation)
         }
         self.recognizer = recognizer
-        parser = VoiceCommandParser(language: language, needsWakeWord: needsWakeWord)
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else { return report(.audio("no input device"), generation: generation) }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            self?.request?.append(buffer)
+        removeTap()
+        let request = request
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            request.withLockUnchecked { $0?.append(buffer) }
         }
+        hasTap = true
         do {
             engine.prepare()
             try engine.start()
         } catch {
-            input.removeTap(onBus: 0)
+            removeTap()
             return report(.audio(error.localizedDescription), generation: generation)
         }
         isListening = true
@@ -90,41 +104,53 @@ final class VoiceCommands {
         startTask()
     }
 
-    /// One recognition task covers one stretch of speech; a new one follows it.
+    private func removeTap() {
+        guard hasTap else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        hasTap = false
+    }
+
+    private func endRequest() {
+        request.withLockUnchecked {
+            $0?.endAudio()
+            $0 = nil
+        }
+    }
+
     private func startTask() {
         guard isListening, let recognizer else { return }
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        request.requiresOnDeviceRecognition = true
-        request.contextualStrings = parser.language.wakeWords + parser.language.phrases.flatMap(\.words)
-        self.request = request
+        let stretch = SFSpeechAudioBufferRecognitionRequest()
+        stretch.shouldReportPartialResults = true
+        stretch.requiresOnDeviceRecognition = true
+        stretch.contextualStrings = parser.language.wakeWords + parser.language.phrases.flatMap(\.words)
+        request.withLockUnchecked { $0 = stretch }
         parser.reset()
         let current = generation
-        task = recognizer.recognitionTask(with: request) { [weak self] result, error in
+        task = recognizer.recognitionTask(with: stretch) { [weak self] result, error in
             DispatchQueue.main.async {
                 guard let self, current == self.generation else { return }
-                if let result {
-                    self.onHeard?(result.bestTranscription.formattedString)
-                    let commands = self.parser.consume(result.bestTranscription.formattedString)
-                    for command in commands where self.isNew(command) { self.onCommand?(command) }
-                    if !commands.isEmpty, !result.isFinal {
-                        // Close this stretch of speech so the next command starts from a clean transcript.
-                        self.request?.endAudio()
-                        self.request = nil
-                    }
-                }
-                if error != nil || result?.isFinal == true {
-                    self.task = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        if current == self.generation { self.startTask() }
-                    }
-                }
+                if let result { self.handle(result) }
+                if error != nil || result?.isFinal == true { self.startNextTask(generation: current) }
             }
         }
     }
 
-    /// A revised transcript can repeat a command that was just carried out; such repeats are dropped.
-    private func isNew(_ command: VoiceCommand) -> Bool {
+    private func handle(_ result: SFSpeechRecognitionResult) {
+        let transcript = result.bestTranscription.formattedString
+        onHeard?(transcript)
+        let commands = parser.consume(transcript)
+        for command in commands where isNew(command) { onCommand?(command) }
+        if !commands.isEmpty, !result.isFinal { endRequest() }
+    }
+
+    private func startNextTask(generation current: Int) {
+        task = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            if current == self.generation { self.startTask() }
+        }
+    }
+
+    private func isNew(_ command: AppCommand) -> Bool {
         let now = Date()
         defer { lastCommand = (command, now) }
         guard let last = lastCommand else { return true }

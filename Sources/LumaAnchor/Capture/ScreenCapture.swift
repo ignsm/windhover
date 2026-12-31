@@ -1,20 +1,7 @@
 import CoreMedia
-import Foundation
 import Metal
 import os
 import ScreenCaptureKit
-
-/// One captured desktop frame. Holding the sample buffer keeps its surface
-/// out of the capture pool while the frame is on screen.
-final class CapturedFrame {
-    let texture: MTLTexture
-    private let buffer: CMSampleBuffer
-
-    init(texture: MTLTexture, buffer: CMSampleBuffer) {
-        self.texture = texture
-        self.buffer = buffer
-    }
-}
 
 enum CaptureError: LocalizedError {
     case displayNotFound
@@ -24,66 +11,85 @@ enum CaptureError: LocalizedError {
         switch self {
         case .displayNotFound: "The display to capture is not available."
         case .permissionDenied:
-            "Screen Recording permission is needed. Allow LumaAnchor in System Settings → Privacy & Security → Screen & System Audio Recording, then press Start again."
+            "Screen Recording permission is needed. Allow LumaAnchor in System Settings → Privacy & Security → "
+                + "Screen & System Audio Recording, then relaunch LumaAnchor."
         }
     }
 }
 
-/// Captures one display with ScreenCaptureKit and hands frames over as Metal
-/// textures backed by the capture surfaces, without copying pixels.
 final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     struct Options: Equatable {
         var displayID: CGDirectDisplayID
-        /// Capture at native pixels instead of one texel per point.
         var nativeScale: Bool
         var showCursor: Bool
         var framesPerSecond: Int
     }
 
     private struct State {
-        var frame: CapturedFrame?
+        var frame: SurfaceFrame?
         var frameCount = 0
+        var pointSize = SIMD2<Double>(1, 1)
+        var source: ObjectIdentifier?
     }
 
     private let device: MTLDevice
     private let queue = DispatchQueue(label: "lumaanchor.capture", qos: .userInteractive)
     private let state = OSAllocatedUnfairLock(initialState: State())
-    private var stream: SCStream?
-    private var display: SCDisplay?
-    private(set) var options: Options?
-    /// Size of the captured display in points.
-    private(set) var pointSize = SIMD2<Double>(1, 1)
-    var onStop: ((Error?) -> Void)?
+    @MainActor private var stream: SCStream?
+    @MainActor private var display: SCDisplay?
+    @MainActor private var lastOperation: Task<Void, Never>?
+    @MainActor private(set) var options: Options?
+    @MainActor var onStop: (() -> Void)?
 
     init(device: MTLDevice) {
         self.device = device
     }
 
-    var isRunning: Bool { stream != nil }
+    @MainActor var isRunning: Bool { stream != nil }
+    var latestFrame: SurfaceFrame? { state.withLockUnchecked { $0.frame } }
+    var pointSize: SIMD2<Double> { state.withLockUnchecked { $0.pointSize } }
 
-    /// Newest frame; the render loop calls this once per display refresh.
-    var latestFrame: CapturedFrame? { state.withLock { $0.frame } }
-
-    /// Frames delivered since the last call, for the capture-rate readout.
     func takeFrameCount() -> Int {
-        state.withLock { current in
+        state.withLockUnchecked { current in
             defer { current.frameCount = 0 }
             return current.frameCount
         }
     }
 
-    /// Starts capturing, or retunes the running stream when only the scale or cursor changed.
+    @MainActor
     func apply(_ options: Options) async throws {
+        try await serially { try await self.applyNow(options) }
+    }
+
+    @MainActor
+    func stop() async {
+        try? await serially { await self.stopNow() }
+    }
+
+    @MainActor
+    private func serially(_ operation: @escaping @MainActor () async throws -> Void) async throws {
+        let previous = lastOperation
+        let task = Task { @MainActor in
+            await previous?.value
+            try await operation()
+        }
+        lastOperation = Task { _ = await task.result }
+        try await task.value
+    }
+
+    @MainActor
+    private func applyNow(_ options: Options) async throws {
         guard let stream, let display, self.options?.displayID == options.displayID else {
-            try await start(options)
+            try await startNow(options)
             return
         }
         try await stream.updateConfiguration(configuration(for: display, options: options))
         self.options = options
     }
 
-    private func start(_ options: Options) async throws {
-        await stop()
+    @MainActor
+    private func startNow(_ options: Options) async throws {
+        await stopNow()
         let content: SCShareableContent
         do {
             content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -93,24 +99,38 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         guard let display = content.displays.first(where: { $0.displayID == options.displayID }) else {
             throw CaptureError.displayNotFound
         }
-        // The app's own control windows stay in the picture; the output window lives on the glasses display.
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: configuration(for: display, options: options),
                               delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-        try await stream.startCapture()
+        state.withLockUnchecked {
+            $0 = State(pointSize: SIMD2(Double(display.width), Double(display.height)),
+                       source: ObjectIdentifier(stream))
+        }
+        do {
+            try await stream.startCapture()
+        } catch {
+            state.withLockUnchecked { $0 = State() }
+            throw error
+        }
         self.stream = stream
         self.display = display
         self.options = options
-        pointSize = SIMD2(Double(display.width), Double(display.height))
     }
 
-    func stop() async {
+    @MainActor
+    private func stopNow() async {
         guard let stream else { return }
-        self.stream = nil
-        options = nil
+        forgetStream()
+        state.withLockUnchecked { $0 = State() }
         try? await stream.stopCapture()
-        state.withLock { $0 = State() }
+    }
+
+    @MainActor
+    private func forgetStream() {
+        stream = nil
+        display = nil
+        options = nil
     }
 
     private func configuration(for display: SCDisplay, options: Options) -> SCStreamConfiguration {
@@ -133,23 +153,17 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, sampleBuffer.isValid, Self.isComplete(sampleBuffer),
-              let pixelBuffer = sampleBuffer.imageBuffer,
-              let surface = CVPixelBufferGetIOSurface(pixelBuffer)?.takeUnretainedValue() else { return }
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: Renderer.pixelFormat, width: CVPixelBufferGetWidth(pixelBuffer),
-            height: CVPixelBufferGetHeight(pixelBuffer), mipmapped: false)
-        descriptor.usage = .shaderRead
-        guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else { return }
-        let frame = CapturedFrame(texture: texture, buffer: sampleBuffer)
-        state.withLock {
+        guard type == .screen, sampleBuffer.isValid, Self.carriesNewPixels(sampleBuffer),
+              let frame = SurfaceFrame(sampleBuffer, device: device) else { return }
+        let source = ObjectIdentifier(stream)
+        state.withLockUnchecked {
+            guard $0.source == source else { return }
             $0.frame = frame
             $0.frameCount += 1
         }
     }
 
-    /// Idle frames carry no new pixels; only complete ones replace the picture.
-    private static func isComplete(_ sampleBuffer: CMSampleBuffer) -> Bool {
+    private static func carriesNewPixels(_ sampleBuffer: CMSampleBuffer) -> Bool {
         guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false)
             as? [[SCStreamFrameInfo: Any]],
             let raw = attachments.first?[.status] as? Int else { return false }
@@ -157,8 +171,10 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        self.stream = nil
-        options = nil
-        onStop?(error)
+        Task { @MainActor in
+            guard self.stream === stream else { return }
+            self.forgetStream()
+            self.onStop?()
+        }
     }
 }

@@ -8,15 +8,14 @@ struct Settings: Codable, Equatable {
     var preset = StabilizationPreset.medium
     var customStabilization = StabilizationParams.medium
     var stabilizationEnabled = true
-    var refreshRate = 0
     var sampling = SamplingMode.bicubic
     var projection = ProjectionMode.flatPan
     var rollCompensation = false
     var keepInView = true
-    /// Fill the view with the glasses camera picture when the head has turned away from the screen.
     var showSurroundings = false
-    /// Whether a room-fixed screen also follows leaning in and out (6DoF).
-    var leanIn = false
+    var leanIn = false {
+        didSet { if fixedInRoom { trackingMode = leanIn ? .sixDoF : .threeDoF } }
+    }
     var sharpness = 0.0
     var diagonalFOVDegrees = 52.0
     var predictionMode = PredictionMode.toPresentation
@@ -29,39 +28,53 @@ struct Settings: Codable, Equatable {
     var manageMirroring = true
     var voiceEnabled = false
     var voiceLanguage = VoiceLanguage.preferred
-    /// Listen only while the talk shortcut is held, instead of all the time.
     var voiceHoldToTalk = false
-    /// Custom shortcuts by `HotKeyAction.id`; actions without an entry use their default.
     var shortcuts: [String: KeyCombo] = [:]
 
-    /// Size of the monitor; 1.0 shows one desktop point on one glasses pixel.
     static let zoomRange = 0.25...1.0
     static let magnifierSteps = [1.25, 1.5, 1.75, 2.0]
     static let magnifierRange = 1.25...2.0
-    /// Distance at which the monitor has 100% size.
     static let referenceDistance = 2.0
 
-    /// Size actually shown: the magnifier, while on, replaces the normal size.
     var effectiveZoom: Double { magnifierOn ? magnifierZoom : zoom }
 
-    /// The monitor has a fixed size in the room; a smaller picture means it stands farther away.
     var distanceMetres: Double { Self.referenceDistance / effectiveZoom }
 
-    /// The screen either stays where it was put in the room or is fixed to the head.
     var fixedInRoom: Bool {
         get { trackingMode != .off }
         set { trackingMode = newValue ? (leanIn ? .sixDoF : .threeDoF) : .off }
     }
 
-    func combo(for action: HotKeyAction) -> KeyCombo {
-        shortcuts[action.id] ?? action.defaultCombo
+    func combo(for command: AppCommand) -> KeyCombo? {
+        shortcuts[command.id] ?? command.defaultCombo
+    }
+
+    func shortcutLabel(for command: AppCommand) -> String {
+        combo(for: command)?.label ?? "None"
+    }
+
+    var showsRoom: Bool { showSurroundings && fixedInRoom }
+
+    struct CapturePlan: Equatable {
+        var isDesktop: Bool
+        var nativeScale: Bool
+        var showCursor: Bool
+    }
+
+    var capturePlan: CapturePlan {
+        let nativeScale: Bool
+        switch captureScale {
+        case .auto: nativeScale = abs(effectiveZoom - 1) > 0.02
+        case .points: nativeScale = false
+        case .native: nativeScale = true
+        }
+        return CapturePlan(isDesktop: content == .desktop, nativeScale: nativeScale, showCursor: showCursor)
     }
 
     var activeStabilization: StabilizationParams {
         stabilizationEnabled ? presetStabilization : .off
     }
 
-    /// Parameters of the chosen preset, whether or not stabilisation is switched on.
     var presetStabilization: StabilizationParams {
         switch preset {
         case .off: return .off
@@ -74,7 +87,6 @@ struct Settings: Codable, Equatable {
 
     init() {}
 
-    // Tolerates settings saved by an older build: missing keys keep defaults.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
@@ -87,7 +99,6 @@ struct Settings: Codable, Equatable {
         leanIn = value(.leanIn, trackingMode == .sixDoF)
         customStabilization = value(.customStabilization, d.customStabilization)
         stabilizationEnabled = value(.stabilizationEnabled, d.stabilizationEnabled)
-        refreshRate = value(.refreshRate, d.refreshRate)
         sampling = value(.sampling, d.sampling)
         projection = value(.projection, d.projection)
         rollCompensation = value(.rollCompensation, d.rollCompensation)
