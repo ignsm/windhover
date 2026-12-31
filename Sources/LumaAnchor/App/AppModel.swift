@@ -54,6 +54,9 @@ final class AppModel {
 
     init() {
         settings = SettingsStore.load()
+        // The unit tests run inside a copy of the app. That copy must not take the shortcuts,
+        // the microphone or the glasses away from the real one, or ask for permissions.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         monitor.onChange = { [weak self] product in self?.glassesChanged(product) }
         monitor.start()
         hotKeys.onAction = { [weak self] action in self?.perform(action) }
