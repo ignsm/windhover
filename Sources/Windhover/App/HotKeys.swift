@@ -14,6 +14,8 @@ extension AppCommand {
         case .stop: return KeyCombo(keyCode: kVK_ANSI_Q, modifiers: modifiers, keyName: "Q")
         case .toggleMagnifier: return KeyCombo(keyCode: kVK_ANSI_M, modifiers: modifiers, keyName: "M")
         case .talk: return KeyCombo(keyCode: kVK_Space, modifiers: modifiers, keyName: "Space")
+        case .screenshot: return KeyCombo(keyCode: kVK_ANSI_P, modifiers: modifiers, keyName: "P")
+        case .toggleRecording: return KeyCombo(keyCode: kVK_ANSI_V, modifiers: modifiers, keyName: "V")
         case .start: return nil
         }
     }

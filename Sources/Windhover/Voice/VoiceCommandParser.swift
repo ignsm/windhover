@@ -1,7 +1,8 @@
 import Foundation
 
 extension AppCommand {
-    static let spoken: [AppCommand] = [.recentre, .zoomIn, .zoomOut, .toggleStabilization, .stop, .start]
+    static let spoken: [AppCommand] = [.recentre, .zoomIn, .zoomOut, .toggleStabilization, .stop, .start, .screenshot,
+                                       .toggleRecording]
 }
 
 enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
@@ -28,6 +29,8 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
             (.zoomIn, ["zoom in", "closer", "bigger", "larger"]),
             (.recentre, ["recenter", "re-center", "center", "centre"]),
             (.toggleStabilization, ["stabilization", "stabilisation", "stabilize"]),
+            (.screenshot, ["screenshot", "screen shot", "snapshot", "take a picture"]),
+            (.toggleRecording, ["record", "start recording", "stop recording", "video"]),
             (.stop, ["stop", "hide"]),
             (.start, ["start", "show"]),
         ]
@@ -36,6 +39,8 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
             (.zoomIn, ["ближе", "приблизь", "больше", "крупнее", "зум ин"]),
             (.recentre, ["центр", "по центру", "сброс", "ресентер", "рисентер", "ресентр", "рецентр"]),
             (.toggleStabilization, ["стабилизац"]),
+            (.screenshot, ["скриншот", "снимок", "сфотографируй"]),
+            (.toggleRecording, ["запись", "начни запись", "останови запись", "стоп запись", "запиши", "видео"]),
             (.stop, ["стоп", "скрой", "выключи"]),
             (.start, ["старт", "покажи", "включи"]),
         ]
@@ -103,11 +108,13 @@ struct VoiceCommandParser {
 
     private func command(in tail: Substring) -> AppCommand? {
         let window = tail.prefix(40)
-        var best: (position: Substring.Index, command: AppCommand)?
+        var best: (range: Range<Substring.Index>, command: AppCommand)?
         for entry in language.phrases {
             for word in entry.words {
                 guard let range = window.range(of: word) else { continue }
-                if best == nil || range.lowerBound < best!.position { best = (range.lowerBound, entry.command) }
+                let earlier = best.map { range.lowerBound < $0.range.lowerBound } ?? true
+                let longer = best.map { range.lowerBound == $0.range.lowerBound && range.upperBound > $0.range.upperBound }
+                if earlier || longer == true { best = (range, entry.command) }
             }
         }
         return best?.command

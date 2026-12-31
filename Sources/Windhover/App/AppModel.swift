@@ -28,6 +28,7 @@ final class AppModel {
     var voiceProblem: String?
     var voiceHeard = ""
     var cameraProblem: String?
+    var isRecording = false
     private(set) var refusedShortcuts: Set<AppCommand> = []
 
     @ObservationIgnored let tracker = HeadTracker()
@@ -112,6 +113,8 @@ final class AppModel {
         case .toggleStabilization: settings.stabilizationEnabled.toggle()
         case .toggleMagnifier: settings.magnifierOn.toggle()
         case .talk: beginTalk()
+        case .screenshot: takeScreenshot()
+        case .toggleRecording: toggleRecording()
         case .stop: if phase != .idle { stop() }
         case .start: if phase == .idle { Task { await start() } }
         }

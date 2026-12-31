@@ -102,8 +102,12 @@ build/Windhover.app/Contents/MacOS/Windhover --selftest
 | ⌃⌥⌘S | Stabilization on or off |
 | ⌃⌥⌘Space | Hold to speak a command |
 | ⌃⌥⌘Q | Stop showing |
+| ⌃⌥⌘P | Save a screenshot of the glasses |
+| ⌃⌥⌘V | Start or stop recording video of the glasses |
 
 Change any of them in **Settings → Shortcuts**.
+
+Screenshots and videos hold exactly the picture sent to the glasses: the screens and, when it is showing, the room camera. Messages and the red recording dot are left out. Files go to the folder macOS uses for its own screenshots, the Desktop unless you changed it. Video is 60 frames a second without sound.
 
 `open build/Windhover.app --args --start` starts showing at launch.
 
@@ -163,7 +167,7 @@ The **Diagnostics** section has a test chart (1 px lines, checkerboards, small t
 
 ## Voice commands
 
-Off by default; turn them on in the **Voice** section. Recognition is on-device only. Say the wake word, then the command: “Glasses, center”, “Glasses, closer”, “Glasses, farther”, “Glasses, stop”. The wake word can be changed to any word the recogniser hears well. Russian is supported: «Виндховер, центр», «Виндховер, ближе», «Виндховер, дальше». Commands are heard only in the language chosen in the settings.
+Off by default; turn them on in the **Voice** section. Recognition is on-device only. Say the wake word, then the command: “Glasses, center”, “Glasses, closer”, “Glasses, farther”, “Glasses, stop”, “Glasses, screenshot”, “Glasses, record”. The wake word can be changed to any word the recogniser hears well. Russian is supported: «Очки, центр», «Очки, ближе», «Очки, дальше». Commands are heard only in the language chosen in the settings.
 
 By default the app listens all the time and acts only after the wake word. It can instead listen only while the talk shortcut is held; the wake word is then not needed.
 
