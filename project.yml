@@ -31,8 +31,13 @@ targets:
         HEADER_SEARCH_PATHS: $(SRCROOT)/Vendor/VitureSDK/include
         LIBRARY_SEARCH_PATHS: $(SRCROOT)/Vendor/VitureSDK/aarch64
         LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"
-        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: Resources/LumaAnchor-AdHoc.entitlements
         COMBINE_HIDPI_IMAGES: YES
+      configs:
+        Release:
+          # No debugger entitlement in the build people run.
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
     dependencies:
       - framework: Vendor/VitureSDK/aarch64/libglasses.dylib
         embed: true

@@ -5,6 +5,7 @@ struct AdvancedSettingsView: View {
 
     var body: some View {
         Form {
+            CalibrationSection(model: model)
             StabilizationSettingsView(model: model)
 
             Section {
@@ -51,6 +52,8 @@ struct AdvancedSettingsView: View {
             } footer: {
                 Text("Auto captures one texel per point at 100% zoom, which maps 1:1 to the glasses, and native pixels at any other zoom.")
             }
+
+            VoiceSection(model: model)
 
             Section("Shortcuts") {
                 shortcut("Recenter", .recentre)

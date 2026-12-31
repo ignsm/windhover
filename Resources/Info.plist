@@ -22,6 +22,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>The glasses' tracking cameras are used for 6DoF head tracking.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone is used to hear voice commands when you turn them on.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Voice commands are recognised on this Mac.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 </dict>

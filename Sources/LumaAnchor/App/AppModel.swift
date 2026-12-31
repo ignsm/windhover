@@ -27,6 +27,8 @@ final class AppModel {
     private(set) var diagnostics = DiagnosticsSnapshot()
     private(set) var gyroHistory: [Float] = []
     var lastError: String?
+    var calibration = CalibrationState.idle
+    var voiceProblem: String?
 
     @ObservationIgnored let tracker = HeadTracker()
     @ObservationIgnored let trackerQueue = DispatchQueue(label: "lumaanchor.tracker")
@@ -36,6 +38,7 @@ final class AppModel {
     @ObservationIgnored var recentreToken = 0
     @ObservationIgnored private let monitor = GlassesMonitor()
     @ObservationIgnored private let hotKeys = HotKeys()
+    @ObservationIgnored let voice = VoiceCommands()
     @ObservationIgnored private var timer: Timer?
 
     var glassesConnected: Bool { glassesProductID != nil }
@@ -47,6 +50,7 @@ final class AppModel {
         monitor.start()
         hotKeys.onAction = { [weak self] action in self?.perform(action) }
         hotKeys.register()
+        setUpVoice()
         // Release the glasses and put the displays back when the app quits.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
                                                queue: .main) { [weak self] _ in
@@ -121,6 +125,7 @@ final class AppModel {
 
     private func settingsChanged(from old: Settings) {
         pushConfig()
+        if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage { syncVoice() }
         guard phase == .showing else { return }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
         if settings.content != old.content || settings.captureScale != old.captureScale

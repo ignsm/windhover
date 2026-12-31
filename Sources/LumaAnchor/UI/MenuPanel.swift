@@ -60,6 +60,10 @@ struct MenuPanel: View {
                     Text("\(Int((model.settings.zoom * 100).rounded()))%")
                         .monospacedDigit()
                         .frame(width: 44, alignment: .trailing)
+                    Button("Fit", action: model.fitZoomToView)
+                        .controlSize(.small)
+                        .disabled(!model.isShowing || model.settings.content != .desktop)
+                        .help("Largest size at which the whole desktop is in view")
                 }
             }
             GridRow {

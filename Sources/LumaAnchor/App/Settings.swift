@@ -88,6 +88,8 @@ struct Settings: Codable, Equatable {
     var content = ContentSource.desktop
     var showHUD = false
     var manageMirroring = true
+    var voiceEnabled = false
+    var voiceLanguage = VoiceLanguage.preferred
 
     static let zoomRange = 0.5...2.0
     static let zoomStep = 0.05
@@ -135,6 +137,8 @@ struct Settings: Codable, Equatable {
         content = value(.content, d.content)
         showHUD = value(.showHUD, d.showHUD)
         manageMirroring = value(.manageMirroring, d.manageMirroring)
+        voiceEnabled = value(.voiceEnabled, d.voiceEnabled)
+        voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
     }
 }
 
