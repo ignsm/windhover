@@ -8,6 +8,19 @@ extension AppModel {
             setPhase(.waitingForGlasses)
         } else if product != nil, phase == .waitingForGlasses {
             Task { await resumeAfterReconnect() }
+        } else if product != nil, phase == .idle, settings.startsWhenConnected {
+            Task { await startWhenTheGlassesDisplayAppears() }
+        }
+    }
+
+    private func startWhenTheGlassesDisplayAppears() async {
+        for _ in 0..<30 {
+            guard phase == .idle, glassesConnected, settings.startsWhenConnected else { return }
+            if GlassesDisplay.find() != nil {
+                await start()
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(500))
         }
     }
 

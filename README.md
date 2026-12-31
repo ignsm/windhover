@@ -28,6 +28,7 @@ Windhover is an independent project. It is not affiliated with or endorsed by VI
 - One to three screens side by side in an arc. The extra ones are virtual displays that macOS treats as real monitors.
 - The Mac's volume and brightness keys control the glasses while showing.
 - Tilt correction of up to 5° for glasses that sit a little crooked.
+- Starts showing as soon as the glasses are connected, and can open at login.
 - Size from 25% to 100%, shown with the matching distance in metres, and a separate close-up of 125% to 200% for small details.
 - When you turn away, the monitor can stay where it is or come along once most of it has left the view. It returns to its place when you look back.
 - Can show the room through the camera in the glasses while you are turned away.

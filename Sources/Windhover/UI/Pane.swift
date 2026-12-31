@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable {
-    case screen, picture, steadiness, room, shortcuts, voice, expert, diagnostics
+    case screen, picture, steadiness, room, general, shortcuts, voice, expert, diagnostics
 
     var id: Self { self }
     var title: String { rawValue.capitalized }
@@ -12,6 +12,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .picture: "textformat.size"
         case .steadiness: "scope"
         case .room: "camera"
+        case .general: "gearshape"
         case .shortcuts: "keyboard"
         case .voice: "mic"
         case .expert: "wrench.and.screwdriver"
