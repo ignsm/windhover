@@ -1,0 +1,8 @@
+Vendor/VitureSDK/
+build/
+.build/
+DerivedData/
+*.xcodeproj
+.DS_Store
+.worktrees/
+xcuserdata/
