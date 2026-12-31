@@ -47,10 +47,10 @@ final class VoiceCommands {
         if let engineObserver { NotificationCenter.default.removeObserver(engineObserver) }
     }
 
-    func start(language: VoiceLanguage, needsWakeWord: Bool = true) {
+    func start(language: VoiceLanguage, wakeWord: String, needsWakeWord: Bool = true) {
         stop()
         isWanted = true
-        parser = VoiceCommandParser(language: language, needsWakeWord: needsWakeWord)
+        parser = VoiceCommandParser(language: language, wakeWord: wakeWord, needsWakeWord: needsWakeWord)
         let current = generation
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             guard granted else { return self.report(.microphoneDenied, generation: current) }
@@ -77,7 +77,7 @@ final class VoiceCommands {
 
     private func restartAfterDeviceChange() {
         guard isWanted, !engine.isRunning else { return }
-        start(language: parser.language, needsWakeWord: parser.needsWakeWord)
+        start(language: parser.language, wakeWord: parser.wakeWord, needsWakeWord: parser.needsWakeWord)
     }
 
     private func begin() {
@@ -125,7 +125,7 @@ final class VoiceCommands {
         let stretch = SFSpeechAudioBufferRecognitionRequest()
         stretch.shouldReportPartialResults = true
         stretch.requiresOnDeviceRecognition = true
-        stretch.contextualStrings = parser.language.wakeWords + parser.language.phrases.flatMap(\.words)
+        stretch.contextualStrings = [parser.wakeWord] + parser.language.phrases.flatMap(\.words)
         request.withLockUnchecked { $0 = stretch }
         parser.reset()
         let current = generation

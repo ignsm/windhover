@@ -13,6 +13,9 @@ struct VoiceSection: View {
             Picker("Language", selection: $model.settings.voiceLanguage) {
                 ForEach(VoiceLanguage.allCases) { Text($0.title).tag($0) }
             }
+            TextField("Wake word", text: $model.settings.voiceWakeWord,
+                      prompt: Text(model.settings.voiceLanguage.defaultWakeWord))
+                .disabled(model.settings.voiceHoldToTalk)
             if let problem = model.voiceProblem {
                 Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
@@ -21,7 +24,7 @@ struct VoiceSection: View {
                     Text(model.voiceHeard.isEmpty ? "Nothing yet" : model.voiceHeard).foregroundStyle(.secondary)
                 }
             }
-            ForEach(model.settings.voiceLanguage.examples, id: \.command) { example in
+            ForEach(model.settings.voiceLanguage.examples(wakeWord: model.settings.voiceWakeWord), id: \.command) { example in
                 LabeledContent(example.command.title) {
                     Text("“\(example.phrase)”").foregroundStyle(.secondary)
                 }
@@ -30,7 +33,8 @@ struct VoiceSection: View {
             Text("Voice commands")
         } footer: {
             Text("Speech is recognised on this Mac and is not sent anywhere. Say the wake word first, then the "
-                + "command, in the language chosen above. While the shortcut is held the wake word is not needed.")
+                + "command, in the language chosen above. Pick a wake word the recogniser hears reliably: a short "
+                + "common word works best. While the shortcut is held the wake word is not needed.")
         }
     }
 }

@@ -17,7 +17,7 @@ extension AppModel {
     func syncVoice() {
         voiceProblem = nil
         if settings.voiceEnabled, !settings.voiceHoldToTalk {
-            voice.start(language: settings.voiceLanguage)
+            voice.start(language: settings.voiceLanguage, wakeWord: settings.voiceWakeWord)
         } else {
             voice.stop()
         }
@@ -30,7 +30,7 @@ extension AppModel {
         talkEnd = nil
         guard !wasClosing || !voice.isListening else { return }
         voiceHeard = ""
-        voice.start(language: settings.voiceLanguage, needsWakeWord: false)
+        voice.start(language: settings.voiceLanguage, wakeWord: settings.voiceWakeWord, needsWakeWord: false)
         presenter?.flash("Listening…")
     }
 

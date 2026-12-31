@@ -32,6 +32,7 @@ struct Settings: Codable, Equatable {
     var voiceEnabled = false
     var voiceLanguage = VoiceLanguage.preferred
     var voiceHoldToTalk = false
+    var voiceWakeWord = ""
     var shortcuts: [String: KeyCombo] = [:]
 
     static let zoomRange = 0.25...1.0
@@ -140,6 +141,7 @@ struct Settings: Codable, Equatable {
         voiceEnabled = value(.voiceEnabled, d.voiceEnabled)
         voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
         voiceHoldToTalk = value(.voiceHoldToTalk, d.voiceHoldToTalk)
+        voiceWakeWord = value(.voiceWakeWord, d.voiceWakeWord)
         keepInView = value(.keepInView, d.keepInView)
         showSurroundings = value(.showSurroundings, d.showSurroundings)
         roomAfterHiddenShare = min(max(value(.roomAfterHiddenShare, d.roomAfterHiddenShare), Self.roomAfterRange.lowerBound),

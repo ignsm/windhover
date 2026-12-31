@@ -142,7 +142,7 @@ The **Diagnostics** section has a test chart (1 px lines, checkerboards, small t
 
 ## Voice commands
 
-Off by default; turn them on in **Settings → Voice**. Recognition is on-device only. Say the wake word, then the command: “Windhover, center”, “Windhover, closer”, “Windhover, farther”, “Windhover, stop”. Russian is supported: «Виндховер, центр», «Виндховер, ближе», «Виндховер, дальше». Commands are heard only in the language chosen in the settings.
+Off by default; turn them on in the **Voice** section. Recognition is on-device only. Say the wake word, then the command: “Glasses, center”, “Glasses, closer”, “Glasses, farther”, “Glasses, stop”. The wake word can be changed to any word the recogniser hears well. Russian is supported: «Виндховер, центр», «Виндховер, ближе», «Виндховер, дальше». Commands are heard only in the language chosen in the settings.
 
 By default the app listens all the time and acts only after the wake word. It can instead listen only while the talk shortcut is held; the wake word is then not needed.
 
