@@ -26,7 +26,7 @@ extension AppModel {
             let size = presenter.pixelSize
             try recorder.startRecording(width: size.width, height: size.height, withSound: withSound)
             isRecording = true
-            presenter.flash(withSound || !settings.recordsVoice ? "Recording" : "Recording without sound")
+            presenter.flash(withSound ? "Recording with microphone" : "Recording without sound")
         } catch {
             presenter.flash(error.localizedDescription)
         }
