@@ -32,6 +32,7 @@ final class VoiceCommands {
     private var task: SFSpeechRecognitionTask?
     private var parser = VoiceCommandParser(language: .english)
     private var generation = 0
+    private var lastCommand: (command: VoiceCommand, time: Date)?
     private(set) var isListening = false
 
     func start(language: VoiceLanguage) {
@@ -102,7 +103,13 @@ final class VoiceCommands {
                 guard let self, current == self.generation else { return }
                 if let result {
                     self.onHeard?(result.bestTranscription.formattedString)
-                    self.parser.consume(result.bestTranscription.formattedString).forEach { self.onCommand?($0) }
+                    let commands = self.parser.consume(result.bestTranscription.formattedString)
+                    for command in commands where self.isNew(command) { self.onCommand?(command) }
+                    if !commands.isEmpty, !result.isFinal {
+                        // Close this stretch of speech so the next command starts from a clean transcript.
+                        self.request?.endAudio()
+                        self.request = nil
+                    }
                 }
                 if error != nil || result?.isFinal == true {
                     self.task = nil
@@ -112,6 +119,14 @@ final class VoiceCommands {
                 }
             }
         }
+    }
+
+    /// A revised transcript can repeat a command that was just carried out; such repeats are dropped.
+    private func isNew(_ command: VoiceCommand) -> Bool {
+        let now = Date()
+        defer { lastCommand = (command, now) }
+        guard let last = lastCommand else { return true }
+        return last.command != command || now.timeIntervalSince(last.time) > 1.5
     }
 
     private func report(_ problem: Problem, generation current: Int) {

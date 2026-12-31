@@ -3,6 +3,15 @@ import XCTest
 @testable import LumaAnchor
 
 final class VoiceCommandParserTests: XCTestCase {
+    func testCommandAfterTheTranscriptStartsOverIsHeard() {
+        var parser = VoiceCommandParser(language: .russian)
+        XCTAssertEqual(parser.consume("люма центр"), [.recentre])
+        XCTAssertEqual(parser.consume("люма центр"), [])
+        // After a pause the recogniser begins a new transcript without the earlier words.
+        XCTAssertEqual(parser.consume("люма"), [])
+        XCTAssertEqual(parser.consume("люма ближе"), [.zoomIn])
+    }
+
     func testCommandNeedsTheWakeWord() {
         var parser = VoiceCommandParser(language: .english)
         XCTAssertEqual(parser.consume("please stop the meeting and zoom in"), [])

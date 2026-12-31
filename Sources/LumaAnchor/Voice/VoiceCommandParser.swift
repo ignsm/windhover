@@ -53,23 +53,31 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
 struct VoiceCommandParser {
     let language: VoiceLanguage
     private var handledWakeWords = 0
+    /// Transcript up to the end of the last command acted on.
+    private var handledText = ""
 
     init(language: VoiceLanguage) {
         self.language = language
     }
 
     /// Call when a new recognition task starts with an empty transcript.
-    mutating func reset() { handledWakeWords = 0 }
+    mutating func reset() {
+        handledWakeWords = 0
+        handledText = ""
+    }
 
     mutating func consume(_ transcript: String) -> [VoiceCommand] {
         let text = transcript.lowercased()
         let wakes = wakePositions(in: text)
+        // After a pause the recogniser may begin a new transcript; what was handled in the old one is gone.
+        if !text.hasPrefix(handledText) { reset() }
         var commands: [VoiceCommand] = []
         for (index, wake) in wakes.enumerated() where index >= handledWakeWords {
             let end = index + 1 < wakes.count ? wakes[index + 1].lowerBound : text.endIndex
             guard let command = command(in: text[wake.upperBound..<end]) else { break }
             commands.append(command)
             handledWakeWords = index + 1
+            handledText = String(text[..<end])
         }
         return commands
     }
