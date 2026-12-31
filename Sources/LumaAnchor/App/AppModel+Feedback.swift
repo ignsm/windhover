@@ -8,9 +8,12 @@ extension AppModel {
         canRescueWindows = WindowRescue.isAllowed
         let target = CGDisplayBounds(source)
         WindowRescue.moveWindows(from: CGDisplayBounds(glasses), to: target)
-        guard let home = GlassesDisplay.screen(for: source) else { return }
-        for window in NSApp.windows
-        where window.isVisible && window.level < .screenSaver && window.screen != home {
+        guard let home = GlassesDisplay.screen(for: source), let away = GlassesDisplay.screen(for: glasses) else {
+            return
+        }
+        // Only the app's own control windows whose centre is on the glasses display are brought back.
+        for window in NSApp.windows where window.isVisible && window.level < .screenSaver
+            && away.frame.contains(NSPoint(x: window.frame.midX, y: window.frame.midY)) {
             window.setFrameOrigin(NSPoint(x: home.visibleFrame.midX - window.frame.width / 2,
                                           y: home.visibleFrame.midY - window.frame.height / 2))
         }
