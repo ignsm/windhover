@@ -1,6 +1,25 @@
 import AppKit
 
 extension AppModel {
+    /// Returns windows that landed on the glasses display to the Mac display.
+    func rescueWindows() {
+        guard isShowing, let glasses = GlassesDisplay.find(),
+              let source = GlassesDisplay.sourceDisplay(excluding: glasses) else { return }
+        canRescueWindows = WindowRescue.isAllowed
+        let target = CGDisplayBounds(source)
+        WindowRescue.moveWindows(from: CGDisplayBounds(glasses), to: target)
+        guard let home = GlassesDisplay.screen(for: source) else { return }
+        for window in NSApp.windows
+        where window.isVisible && window.level < .screenSaver && window.screen != home {
+            window.setFrameOrigin(NSPoint(x: home.visibleFrame.midX - window.frame.width / 2,
+                                          y: home.visibleFrame.midY - window.frame.height / 2))
+        }
+    }
+
+    func allowWindowRescue() {
+        WindowRescue.askPermission()
+    }
+
     /// What a shortcut just did, shown inside the glasses, where the control window may be out of sight.
     func confirmation(for action: HotKeyAction) -> String {
         switch action {

@@ -82,11 +82,13 @@ enum GlassesDisplay {
         }
         let modes = nativeModes(of: glasses)
         let mode = modes.first { Int($0.refreshRate.rounded()) == refreshRate } ?? modes.last
-        let sourceWidth = Int32(CGDisplayBounds(source).width)
+        // The glasses display touches the source only at its bottom-right corner,
+        // so the pointer cannot slide off the desktop onto a display nobody sees.
+        let bounds = CGDisplayBounds(source)
         try configure { configuration in
             if let mode { CGConfigureDisplayWithDisplayMode(configuration, glasses, mode, nil) }
             CGConfigureDisplayOrigin(configuration, source, 0, 0)
-            CGConfigureDisplayOrigin(configuration, glasses, sourceWidth, 0)
+            CGConfigureDisplayOrigin(configuration, glasses, Int32(bounds.width), Int32(bounds.height))
         }
     }
 

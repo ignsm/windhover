@@ -44,6 +44,12 @@ struct ScreenSection: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    Text(model.settings.keepInView
+                        ? "The screen stays in place until half of it is out of view, then follows."
+                        : "The screen never moves; turn far enough and it is out of view.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

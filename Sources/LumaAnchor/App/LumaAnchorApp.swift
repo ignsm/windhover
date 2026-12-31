@@ -5,11 +5,11 @@ struct LumaAnchorApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
-        Window("LumaAnchor", id: "main") {
+        Window("LumaAnchor", id: "control") {
             MenuPanel(model: model)
         }
         .windowResizability(.contentSize)
-        .defaultSize(width: 440, height: 760)
+        .defaultSize(width: 440, height: (NSScreen.main?.visibleFrame.height ?? 1100) / 2)
 
         MenuBarExtra("LumaAnchor", systemImage: model.isShowing ? "eyeglasses" : "eyeglasses.slash") {
             MenuPanel(model: model, fixedHeight: 640)

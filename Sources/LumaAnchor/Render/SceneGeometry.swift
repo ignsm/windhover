@@ -62,13 +62,12 @@ enum SceneGeometry {
              position: head.position)
     }
 
-    /// Leash: when the head turns so far that the monitor would be cut off by the
-    /// edge of the display, the anchor is dragged along so the monitor stays at
-    /// that edge. A monitor larger than the display is held so the view never
-    /// leaves it. Within those limits the anchor does not move.
+    /// Leash: the monitor stays fixed while the head turns, until more than half
+    /// of it would leave the display; from there the anchor is dragged along, so
+    /// the monitor never goes out of sight. Within that limit the anchor does not move.
     static func leashed(anchor: Pose, head: Pose, layout: SceneLayout) -> Pose {
-        let half = layout.pointSize * layout.zoom / 2
-        let limit = simd_abs(layout.displaySize / 2 - half)
+        // The monitor's centre may travel to the edge of the display, where half of it is still in view.
+        let limit = layout.displaySize / 2
         let f = layout.focalLength
         var result = anchor
         // Yaw and pitch interact off the axes, so a few steps close the remaining gap.

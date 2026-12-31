@@ -31,6 +31,8 @@ final class AppModel {
     }
     /// Set when Start failed because macOS has not let the app record the screen.
     var needsScreenPermission = false
+    /// Whether macOS lets the app move other apps' windows off the glasses display.
+    var canRescueWindows = WindowRescue.isAllowed
     var calibration = CalibrationState.idle
     var voiceProblem: String?
 
@@ -179,6 +181,7 @@ final class AppModel {
         gyroHistory = tracker.isOpen ? tracker.gyroHistory(count: 300) : []
         if settings.showHUD { presenter.updateHUD(lines: diagnostics.overlayLines) }
         logTick += 1
+        if logTick % 5 == 1 { rescueWindows() }
         if logTick % 10 == 0, CommandLine.arguments.contains("--log") {
             NSLog("LumaAnchor %@", diagnostics.overlayLines.joined(separator: " | "))
         }

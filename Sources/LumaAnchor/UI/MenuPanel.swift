@@ -23,11 +23,12 @@ struct MenuPanel: View {
                 }
                 .padding(24)
             }
+            .scrollIndicators(.visible)
             Divider()
             footer.padding(.horizontal, 24).padding(.vertical, 16)
         }
         .frame(width: 440)
-        .frame(minHeight: 420, idealHeight: fixedHeight ?? 760, maxHeight: fixedHeight ?? .infinity)
+        .frame(minHeight: 320, idealHeight: fixedHeight ?? 560, maxHeight: fixedHeight ?? .infinity)
     }
 
     /// Status, Start and Recenter stay in place while the settings scroll.
@@ -53,6 +54,15 @@ struct MenuPanel: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if model.isShowing, !model.canRescueWindows {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("A window that macOS opens on the glasses display is hidden behind the picture. "
+                        + "With the Accessibility permission LumaAnchor moves such windows back to the Mac display.")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Allow…", action: model.allowWindowRescue)
+                }
             }
             if model.needsScreenPermission {
                 permissionNotice
