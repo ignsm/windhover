@@ -6,6 +6,7 @@ enum DisplayError: LocalizedError {
     case sourceDisplayMissing
     case stillMirrored
     case configurationFailed(CGError)
+    case extraScreensRefused
 
     var errorDescription: String? {
         switch self {
@@ -13,6 +14,7 @@ enum DisplayError: LocalizedError {
         case .sourceDisplayMissing: "There is no other display to capture."
         case .stillMirrored:
             "The glasses mirror the Mac display. Turn mirroring off in System Settings → Displays, or allow Windhover to manage mirroring."
+        case .extraScreensRefused: "macOS did not create the extra screens. Set Screens to 1 and start again."
         case .configurationFailed(let code): "macOS refused the display configuration (code \(code.rawValue))."
         }
     }
@@ -33,7 +35,9 @@ enum GlassesDisplay {
     }
 
     static func sourceDisplay(excluding glasses: CGDirectDisplayID) -> CGDirectDisplayID? {
-        let others = onlineDisplays().filter { $0 != glasses }
+        let others = onlineDisplays().filter {
+            $0 != glasses && CGDisplayVendorNumber($0) != VirtualDisplays.vendorID
+        }
         return others.first { CGDisplayIsBuiltin($0) != 0 } ?? others.first
     }
 
@@ -58,8 +62,9 @@ enum GlassesDisplay {
         return byRate.keys.sorted().compactMap { byRate[$0] }
     }
 
-    static func arrange(glasses: CGDirectDisplayID, source: CGDirectDisplayID, manageMirroring: Bool) throws {
-        if isMirrored(glasses) || isMirrored(source) {
+    static func arrange(glasses: CGDirectDisplayID, source: CGDirectDisplayID, extras: [CGDirectDisplayID] = [],
+                        manageMirroring: Bool) throws {
+        if ([glasses, source] + extras).contains(where: isMirrored) {
             guard manageMirroring else { throw DisplayError.stillMirrored }
             try configure { configuration in
                 for display in onlineDisplays() where CGDisplayMirrorsDisplay(display) != kCGNullDirectDisplay {
@@ -72,7 +77,12 @@ enum GlassesDisplay {
         try configure { configuration in
             if let mode { CGConfigureDisplayWithDisplayMode(configuration, glasses, mode, nil) }
             CGConfigureDisplayOrigin(configuration, source, 0, 0)
-            CGConfigureDisplayOrigin(configuration, glasses, Int32(bounds.width), Int32(bounds.height))
+            for (index, extra) in extras.enumerated() {
+                CGConfigureDisplayOrigin(configuration, extra, Int32(bounds.width) * Int32(ScreenArc.slot(ofScreen: index + 1)),
+                                         0)
+            }
+            let rightEdge = bounds.width * (extras.isEmpty ? 1 : 2)
+            CGConfigureDisplayOrigin(configuration, glasses, Int32(rightEdge), Int32(bounds.height))
         }
     }
 

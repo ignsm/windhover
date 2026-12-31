@@ -17,6 +17,13 @@ extension AppModel {
         if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage
             || settings.voiceHoldToTalk != old.voiceHoldToTalk { syncVoice() }
         guard phase == .showing else { return }
+        if settings.screenCount != old.screenCount {
+            Task {
+                stop()
+                await start()
+            }
+            return
+        }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
         if settings.capturePlan != old.capturePlan { Task { await syncCapture() } }
         if settings.showsRoom != old.showsRoom { syncCamera() }

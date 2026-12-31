@@ -14,6 +14,7 @@ Windhover is an independent project. It is not affiliated with or endorsed by VI
 - Reads the fused head pose from the official VITURE SDK: 3DoF, or 6DoF with the glasses' cameras.
 - Captures one display with ScreenCaptureKit and draws it with Metal on the glasses display, in step with its 120 Hz refresh.
 - Keeps the virtual monitor fixed in the room or fixed to the head, with recentring.
+- One to three screens side by side in an arc. The extra ones are virtual displays that macOS treats as real monitors.
 - Size from 25% to 100%, shown with the matching distance in metres, and a separate close-up of 125% to 200% for small details.
 - When you turn away, the monitor can stay where it is or come along once most of it has left the view. It returns to its place when you look back.
 - Can show the room through the camera in the glasses while you are turned away.
@@ -110,6 +111,12 @@ Only Screen Recording is required.
 - **Text → Sharpest** moves the picture without perspective or rotation. A resting picture is then a pixel-for-pixel copy everywhere, at the cost of slightly wrong geometry near the edges during head turns. **True perspective** keeps the geometry exact.
 - **Sharpness** adds contrast-adaptive sharpening on top.
 - Texture sampling for comparison, in **Settings → Expert**: nearest, bilinear, sharp bilinear, bicubic, trilinear mipmaps with anisotropy.
+
+## Extra screens
+
+**Screens** in the control window adds one or two screens beside the main one. They appear in System Settings → Displays for as long as Windhover is showing, and windows are dragged onto them like onto any monitor. Turn your head to look at a neighbour; Recenter puts the main screen in front of you.
+
+The extra screens are made through a CoreGraphics interface that Apple does not document. If a macOS update removes it, the Screens control disappears and the app keeps working with one screen. `--selftest` reports whether the interface is present.
 
 ## Stabilisation
 

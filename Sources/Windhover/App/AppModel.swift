@@ -34,6 +34,8 @@ final class AppModel {
     @ObservationIgnored let trackerQueue = DispatchQueue(label: "windhover.tracker")
     @ObservationIgnored let voice = VoiceCommands()
     @ObservationIgnored var capture: ScreenCapture?
+    @ObservationIgnored var extraCaptures: [ScreenCapture] = []
+    @ObservationIgnored let virtualDisplays = VirtualDisplays()
     @ObservationIgnored var camera: GlassesCamera?
     @ObservationIgnored var presenter: GlassesPresenter?
     @ObservationIgnored var session = 0

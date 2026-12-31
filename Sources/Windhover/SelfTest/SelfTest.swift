@@ -5,6 +5,7 @@ import simd
 enum SelfTest {
     static func run() -> Bool {
         print("Windhover self-test, VITURE SDK \(HeadTracker.sdkVersion)")
+        print("INFO extra screens: \(VirtualDisplays.isAvailable ? "macOS offers virtual displays" : "not offered by this macOS")")
         var passed = true
         do {
             passed = try RenderSelfTest.run() && passed

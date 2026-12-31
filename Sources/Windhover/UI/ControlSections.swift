@@ -7,6 +7,17 @@ struct ScreenSection: View {
         PanelSection(title: "Screen") {
             ChoiceBar(options: [(true, "Fixed in the room"), (false, "Follows my head")],
                       selection: $model.settings.fixedInRoom)
+            if VirtualDisplays.isAvailable {
+                StackedRow(title: "Screens") {
+                    ChoiceBar(options: (1...Settings.maximumScreenCount).map { ($0, "\($0)") },
+                              selection: $model.settings.screenCount)
+                    Text("Extra screens stand beside this one in an arc. macOS treats them as real displays: "
+                        + "drag windows onto them. They go away on Stop.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             StackedRow(title: "Size", value: sizeValue) {
                 Slider(value: $model.settings.zoom, in: Settings.zoomRange)
                     .disabled(model.settings.magnifierOn)

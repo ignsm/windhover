@@ -6,7 +6,7 @@ import QuartzCore
 final class GlassesPresenter {
     private let renderer: Renderer
     private let tracker: HeadTracker
-    private let capture: ScreenCapture
+    private let captures: [ScreenCapture]
     private let camera: GlassesCamera
     private let testPattern: MTLTexture?
     private let hud: HUDOverlay?
@@ -18,11 +18,11 @@ final class GlassesPresenter {
     private var metalLayer: CAMetalLayer?
     private var loop: RenderLoop?
 
-    init(renderer: Renderer, tracker: HeadTracker, capture: ScreenCapture, camera: GlassesCamera) {
+    init(renderer: Renderer, tracker: HeadTracker, captures: [ScreenCapture], camera: GlassesCamera) {
         self.camera = camera
         self.renderer = renderer
         self.tracker = tracker
-        self.capture = capture
+        self.captures = captures
         testPattern = TestPattern.makeTexture(device: renderer.device)
         hud = HUDOverlay(device: renderer.device)
     }
@@ -95,18 +95,22 @@ final class GlassesPresenter {
     private func render(_ loop: RenderLoop, update: CAMetalDisplayLink.Update) {
         let current = config.withLock { $0 }
         let start = CACurrentMediaTime()
-        let captured = current.settings.content == .desktop ? capture.latestFrame : nil
-        let source = current.settings.content == .testPattern ? testPattern : captured?.texture
-        let textureSize = SIMD2(Double(source?.width ?? 1), Double(source?.height ?? 1))
-        let pointSize = current.settings.content == .testPattern ? textureSize : capture.pointSize
-
+        let showsDesktop = current.settings.content == .desktop
+        let captured = showsDesktop ? captures.prefix(current.settings.screenCount).map(\.latestFrame) : [nil]
+        let textures = showsDesktop ? captured.map { $0?.texture } : [testPattern]
+        var sources = textures.enumerated().map { index, texture in
+            let size = SIMD2(Double(texture?.width ?? 1), Double(texture?.height ?? 1))
+            return ScreenSource(textureSize: size, pointSize: showsDesktop ? captures[index].pointSize : size)
+        }
+        for index in sources.indices.dropFirst() where textures[index] == nil { sources[index] = sources[0] }
         let result = loop.pipeline.prepare(
-            config: current, tracker: tracker, textureSize: textureSize, pointSize: pointSize,
+            config: current, tracker: tracker, screens: sources,
             timing: FrameTiming(now: start, presentation: update.targetPresentationTimestamp))
 
         var frame = Renderer.Frame()
-        frame.mapping = result.mapping
-        frame.source = current.blank ? nil : source
+        frame.screens = zip(result.mappings, textures).map {
+            Renderer.Screen(mapping: $0, source: current.blank ? nil : $1)
+        }
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness)
         frame.hud = current.settings.showHUD || isFlashing ? hud?.texture : nil
@@ -122,7 +126,7 @@ final class GlassesPresenter {
         loop.meter.add(frameStart: start, frameEnd: CACurrentMediaTime())
         if let rates = loop.meter.takeReading(now: start) {
             publish(result, jitter: (loop.pipeline.rawJitter.reading, loop.pipeline.outputJitter.reading), rates: rates,
-                    textureSize: textureSize)
+                    textureSize: sources[0].textureSize)
         }
     }
 
@@ -132,7 +136,7 @@ final class GlassesPresenter {
         snapshot.framesPerSecond = rates.framesPerSecond
         snapshot.frameTimeMs = rates.meanWorkMs
         snapshot.worstFrameTimeMs = rates.worstIntervalMs
-        snapshot.captureFramesPerSecond = Double(capture.takeFrameCount()) / rates.window
+        snapshot.captureFramesPerSecond = Double(captures[0].takeFrameCount()) / rates.window
         snapshot.poseCallMs = result.poseCallSeconds * 1000
         snapshot.predictionMs = result.prediction * 1000
         snapshot.trackerActive = result.trackerActive

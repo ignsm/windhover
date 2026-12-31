@@ -10,6 +10,7 @@ struct Uniforms {
     float sharpness;
     float backdropOpacity;
     float monitorOpacity;
+    int opaque;
     float4 backdropMap;
 };
 
@@ -146,12 +147,14 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
         color += backdrop.sample(linearSampler, uv, level(0)).rgb * (1.0 - covered) * u.backdropOpacity;
     }
 
+    float alpha = u.opaque != 0 ? 1.0 : covered;
     if (u.hudRect.z > 0.0) {
         float2 local = pixel - u.hudRect.xy;
         if (local.x >= 0.0 && local.y >= 0.0 && local.x < u.hudRect.z && local.y < u.hudRect.w) {
             float4 overlay = hud.read(uint2(local));
             color = color * (1.0 - overlay.a) + overlay.rgb;
+            alpha = alpha + overlay.a - alpha * overlay.a;
         }
     }
-    return float4(color, 1.0);
+    return float4(color, alpha);
 }

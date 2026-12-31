@@ -3,9 +3,13 @@ import Metal
 import simd
 
 final class Renderer {
-    struct Frame {
+    struct Screen {
         var mapping = ScreenMapping()
         var source: MTLTexture?
+    }
+
+    struct Frame {
+        var screens = [Screen()]
         var sampling = SamplingMode.bicubic
         var hud: MTLTexture?
         var hudOrigin = SIMD2<Float>(24, 24)
@@ -23,6 +27,7 @@ final class Renderer {
         var sharpness: Float = 0
         var backdropOpacity: Float = 0
         var monitorOpacity: Float = 1
+        var opaque: Int32 = 1
         var backdropMap = SIMD4<Float>(1, 1, 1, 1)
     }
 
@@ -34,8 +39,7 @@ final class Renderer {
     private let linearSampler: MTLSamplerState
     private let mipSampler: MTLSamplerState
     private let placeholder: MTLTexture
-    private var mipTexture: MTLTexture?
-    private weak var mipSource: MTLTexture?
+    private var mips: [Int: (texture: MTLTexture, source: ObjectIdentifier?)] = [:]
 
     init(device: MTLDevice) throws {
         self.device = device
@@ -50,6 +54,11 @@ final class Renderer {
         descriptor.vertexFunction = library.makeFunction(name: "fullscreenVertex")
         descriptor.fragmentFunction = library.makeFunction(name: "monitorFragment")
         descriptor.colorAttachments[0].pixelFormat = Self.pixelFormat
+        descriptor.colorAttachments[0].isBlendingEnabled = true
+        descriptor.colorAttachments[0].sourceRGBBlendFactor = .one
+        descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+        descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
+        descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
         pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
 
         let linear = MTLSamplerDescriptor()
@@ -77,18 +86,43 @@ final class Renderer {
     }
 
     func encode(_ frame: Frame, into target: MTLTexture, commandBuffer: MTLCommandBuffer) {
-        var source = frame.source
-        if frame.sampling == .mipmapped, let original = frame.source {
-            source = mipmapped(copyOf: original, commandBuffer: commandBuffer)
+        let screens = frame.screens.isEmpty ? [Screen()] : frame.screens
+        var sources = screens.map(\.source)
+        if frame.sampling == .mipmapped {
+            sources = sources.enumerated().map { index, source in
+                source.flatMap { mipmapped(copyOf: $0, slot: index, commandBuffer: commandBuffer) }
+            }
         }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setFragmentTexture(frame.hud ?? placeholder, index: 1)
+        encoder.setFragmentTexture(frame.backdrop ?? placeholder, index: 2)
+        encoder.setFragmentSamplerState(linearSampler, index: 0)
+        encoder.setFragmentSamplerState(mipSampler, index: 1)
+        for (index, screen) in screens.enumerated() {
+            var uniforms = uniforms(for: screen, source: sources[index], frame: frame, target: target)
+            uniforms.opaque = index == 0 ? 1 : 0
+            if index > 0 { uniforms.backdropOpacity = 0 }
+            if index < screens.count - 1 { uniforms.hudRect = .zero }
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+            encoder.setFragmentTexture(sources[index] ?? placeholder, index: 0)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
+        encoder.endEncoding()
+    }
 
+    private func uniforms(for screen: Screen, source: MTLTexture?, frame: Frame, target: MTLTexture) -> Uniforms {
         var uniforms = Uniforms()
-        uniforms.mapping = simd_float3x3(frame.mapping.matrix)
+        uniforms.mapping = simd_float3x3(screen.mapping.matrix)
         uniforms.samplingMode = Int32(frame.sampling.rawValue)
         uniforms.sharpness = frame.sharpness
         if let source {
             uniforms.textureSize = SIMD2(Float(source.width), Float(source.height))
-            uniforms.visible = frame.mapping.isVisible ? 1 : 0
+            uniforms.visible = screen.mapping.isVisible ? 1 : 0
         }
         if let backdrop = frame.backdrop, frame.backdropOpacity > 0 {
             let display = Float(target.width) / Float(target.height)
@@ -101,41 +135,26 @@ final class Renderer {
         if let hud = frame.hud {
             uniforms.hudRect = SIMD4(frame.hudOrigin.x, frame.hudOrigin.y, Float(hud.width), Float(hud.height))
         }
-
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = target
-        pass.colorAttachments[0].loadAction = .dontCare
-        pass.colorAttachments[0].storeAction = .store
-        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
-        encoder.setRenderPipelineState(pipeline)
-        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-        encoder.setFragmentTexture(source ?? placeholder, index: 0)
-        encoder.setFragmentTexture(frame.hud ?? placeholder, index: 1)
-        encoder.setFragmentTexture(frame.backdrop ?? placeholder, index: 2)
-        encoder.setFragmentSamplerState(linearSampler, index: 0)
-        encoder.setFragmentSamplerState(mipSampler, index: 1)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        encoder.endEncoding()
+        return uniforms
     }
 
-    private func mipmapped(copyOf source: MTLTexture, commandBuffer: MTLCommandBuffer) -> MTLTexture? {
-        if mipTexture?.width != source.width || mipTexture?.height != source.height {
+    private func mipmapped(copyOf source: MTLTexture, slot: Int, commandBuffer: MTLCommandBuffer) -> MTLTexture? {
+        if mips[slot]?.texture.width != source.width || mips[slot]?.texture.height != source.height {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: source.pixelFormat, width: source.width, height: source.height, mipmapped: true)
             descriptor.usage = [.shaderRead, .renderTarget]
             descriptor.storageMode = .private
-            mipTexture = device.makeTexture(descriptor: descriptor)
-            mipSource = nil
+            mips[slot] = device.makeTexture(descriptor: descriptor).map { ($0, nil) }
         }
-        guard let mipTexture else { return source }
-        if mipSource !== source, let blit = commandBuffer.makeBlitCommandEncoder() {
-            blit.copy(from: source, sourceSlice: 0, sourceLevel: 0, to: mipTexture, destinationSlice: 0,
+        guard let mip = mips[slot] else { return source }
+        if mip.source != ObjectIdentifier(source), let blit = commandBuffer.makeBlitCommandEncoder() {
+            blit.copy(from: source, sourceSlice: 0, sourceLevel: 0, to: mip.texture, destinationSlice: 0,
                       destinationLevel: 0, sliceCount: 1, levelCount: 1)
-            blit.generateMipmaps(for: mipTexture)
+            blit.generateMipmaps(for: mip.texture)
             blit.endEncoding()
-            mipSource = source
+            mips[slot] = (mip.texture, ObjectIdentifier(source))
         }
-        return mipTexture
+        return mip.texture
     }
 }
 

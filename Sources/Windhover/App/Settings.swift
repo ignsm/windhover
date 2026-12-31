@@ -2,6 +2,7 @@ import Foundation
 
 struct Settings: Codable, Equatable {
     var zoom = 1.0
+    var screenCount = 1
     var magnifierOn = false
     var magnifierZoom = 1.5
     var trackingMode = TrackingMode.threeDoF
@@ -32,6 +33,7 @@ struct Settings: Codable, Equatable {
     var shortcuts: [String: KeyCombo] = [:]
 
     static let zoomRange = 0.25...1.0
+    static let maximumScreenCount = 1 + VirtualDisplays.maximumCount
     static let magnifierSteps = [1.25, 1.5, 1.75, 2.0]
     static let magnifierRange = 1.25...2.0
     static let referenceDistance = 2.0
@@ -94,6 +96,7 @@ struct Settings: Codable, Equatable {
         }
         let d = Settings()
         zoom = min(max(value(.zoom, d.zoom), Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+        screenCount = min(max(value(.screenCount, d.screenCount), 1), Self.maximumScreenCount)
         trackingMode = value(.trackingMode, d.trackingMode)
         preset = value(.preset, d.preset)
         leanIn = value(.leanIn, trackingMode == .sixDoF)

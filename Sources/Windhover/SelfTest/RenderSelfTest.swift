@@ -64,8 +64,7 @@ enum RenderSelfTest {
             throw RendererError.setupFailed("No off-screen target")
         }
         var frame = Renderer.Frame()
-        frame.mapping = mapping
-        frame.source = source
+        frame.screens = [Renderer.Screen(mapping: mapping, source: source)]
         frame.sampling = mode
         renderer.encode(frame, into: target, commandBuffer: commandBuffer)
         commandBuffer.commit()
