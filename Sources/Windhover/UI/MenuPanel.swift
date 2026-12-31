@@ -9,25 +9,36 @@ struct MenuPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            top.padding(.horizontal, 24).padding(.vertical, 20)
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    notices
-                    ScreenSection(model: model)
-                    Divider()
-                    PictureSection(model: model)
-                    Divider()
-                    SteadinessSection(model: model)
-                    Divider()
-                    footer
+            if isWaitingForFirstConnection {
+                ScrollView { NotConnectedView(problem: model.lastError).padding(24) }
+                Divider()
+                footer.padding(.horizontal, 24).padding(.vertical, 16)
+            } else {
+                top.padding(.horizontal, 24).padding(.vertical, 20)
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        notices
+                        ScreenSection(model: model)
+                        Divider()
+                        PictureSection(model: model)
+                        Divider()
+                        SteadinessSection(model: model)
+                        Divider()
+                        footer
+                    }
+                    .padding(24)
                 }
-                .padding(24)
+                .scrollIndicators(.visible)
             }
-            .scrollIndicators(.visible)
         }
         .frame(width: 440)
         .frame(minHeight: 320, idealHeight: fixedHeight ?? 560, maxHeight: fixedHeight ?? .infinity)
+        .animation(.easeInOut(duration: 0.25), value: isWaitingForFirstConnection)
+    }
+
+    private var isWaitingForFirstConnection: Bool {
+        model.phase == .idle && !model.glassesConnected
     }
 
     private var top: some View {
