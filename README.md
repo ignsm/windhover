@@ -1,4 +1,8 @@
-# Windhover
+<p align="center">
+  <img src="docs/icon.png" width="128" height="128" alt="Windhover icon">
+</p>
+
+<h1 align="center">Windhover</h1>
 
 A native macOS app that pins the Mac desktop in space inside VITURE Luma Ultra XR glasses. It replaces SpaceWalker for desk work: text, Figma, a browser, a code editor.
 
@@ -7,6 +11,13 @@ The goal is a picture as steady and as sharp as a direct cable connection. When 
 Everything runs on the Mac. No server, no network, no account.
 
 Windhover is an independent project. It is not affiliated with or endorsed by VITURE.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screen-dark.png">
+    <img src="docs/screen-light.png" width="720" alt="The Screen section of the control window: where the screen stands, how many screens there are and how large they look">
+  </picture>
+</p>
 
 ## What it does
 
@@ -133,6 +144,13 @@ The **Steadiness** section has one switch and three strengths: Low, Medium, High
 | Late pose sampling | The pose is read inside the display-link callback, right before drawing. Reading it takes about 0.05 ms. |
 
 **Tune to My Head** measures five seconds of your natural tremor and fits the rest thresholds and the lock to it. The result is the fourth strength, **Tuned to me**.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/steadiness-dark.png">
+    <img src="docs/steadiness-light.png" width="720" alt="The Steadiness section: one switch, a strength and the separate mechanisms">
+  </picture>
+</p>
 
 ## Diagnostics
 
