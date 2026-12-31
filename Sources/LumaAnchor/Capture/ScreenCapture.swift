@@ -91,8 +91,8 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         guard let display = content.displays.first(where: { $0.displayID == options.displayID }) else {
             throw CaptureError.displayNotFound
         }
-        let own = content.applications.filter { $0.bundleIdentifier == Bundle.main.bundleIdentifier }
-        let filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+        // The app's own control windows stay in the picture; the output window lives on the glasses display.
+        let filter = SCContentFilter(display: display, excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: configuration(for: display, options: options),
                               delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
