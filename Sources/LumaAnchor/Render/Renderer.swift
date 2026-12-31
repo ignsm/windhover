@@ -25,6 +25,7 @@ final class Renderer {
         var hudRect = SIMD4<Float>(repeating: 0)
         var sharpness: Float = 0
         var backdropOpacity: Float = 0
+        var monitorOpacity: Float = 1
         var backdropMap = SIMD4<Float>(1, 1, 1, 1)
     }
 
@@ -101,6 +102,8 @@ final class Renderer {
             let camera = Float(backdrop.width) / Float(backdrop.height)
             let share = camera > display ? SIMD2(display / camera, 1) : SIMD2(1, camera / display)
             uniforms.backdropOpacity = frame.backdropOpacity
+            // With the room in view the part of the monitor still on the display turns half transparent.
+            uniforms.monitorOpacity = 1 - 0.5 * frame.backdropOpacity
             uniforms.backdropMap = SIMD4(share.x, share.y, Float(target.width), Float(target.height))
         }
         if let hud = frame.hud {

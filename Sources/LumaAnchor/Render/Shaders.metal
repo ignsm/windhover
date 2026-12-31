@@ -9,6 +9,7 @@ struct Uniforms {
     float4 hudRect;        // x, y, width, height in display pixels; width 0 = hidden
     float sharpness;       // 0 = off
     float backdropOpacity; // 0 = black around the monitor, 1 = camera picture
+    float monitorOpacity;  // 1 = solid; lower lets the camera picture show through the monitor
     float4 backdropMap;    // xy: share of the camera picture shown, zw: display size in pixels
 };
 
@@ -142,8 +143,8 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
             if (u.sharpness > 0.0) {
                 sampled.rgb = sharpen(source, linearSampler, sampled.rgb, texel, u.textureSize, ddx, ddy, u.sharpness);
             }
-            color = sampled.rgb * coverage;
-            covered = coverage;
+            covered = coverage * u.monitorOpacity;
+            color = sampled.rgb * covered;
         }
     }
     if (u.backdropOpacity > 0.0 && covered < 1.0) {
