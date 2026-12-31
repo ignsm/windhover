@@ -59,6 +59,8 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         self.device = device
     }
 
+    var isRunning: Bool { stream != nil }
+
     /// Newest frame; the render loop calls this once per display refresh.
     var latestFrame: CapturedFrame? { state.withLock { $0.frame } }
 

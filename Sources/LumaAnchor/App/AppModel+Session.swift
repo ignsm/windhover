@@ -128,6 +128,25 @@ extension AppModel {
         }
     }
 
+    /// macOS can end a screen capture by itself, after a display change or from its own
+    /// sharing menu. The picture would freeze on the last frame, so capturing starts again.
+    func resumeCapture() async {
+        guard !isResumingCapture else { return }
+        isResumingCapture = true
+        defer { isResumingCapture = false }
+        for attempt in 0..<10 {
+            guard isShowing, settings.content == .desktop else { return }
+            do {
+                try await applyCapture()
+                lastError = nil
+                return
+            } catch {
+                if attempt == 9 { lastError = error.localizedDescription }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
     func restartOutput() async {
         guard phase == .showing else { return }
         stop()
@@ -141,8 +160,8 @@ extension AppModel {
         }
         let renderer = try Renderer(device: device)
         let capture = ScreenCapture(device: device)
-        capture.onStop = { [weak self] error in
-            Task { @MainActor in self?.lastError = error?.localizedDescription }
+        capture.onStop = { [weak self] _ in
+            Task { @MainActor in await self?.resumeCapture() }
         }
         let presenter = GlassesPresenter(renderer: renderer, tracker: tracker, capture: capture)
         self.capture = capture

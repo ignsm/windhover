@@ -36,6 +36,7 @@ final class AppModel {
     var calibration = CalibrationState.idle
     var voiceProblem: String?
     var voiceHeard = ""
+    @ObservationIgnored var isResumingCapture = false
 
     @ObservationIgnored let tracker = HeadTracker()
     @ObservationIgnored let trackerQueue = DispatchQueue(label: "lumaanchor.tracker")
@@ -189,6 +190,9 @@ final class AppModel {
         if settings.showHUD { presenter.updateHUD(lines: diagnostics.overlayLines) }
         logTick += 1
         if logTick % 5 == 1 { rescueWindows() }
+        if logTick % 10 == 0, settings.content == .desktop, capture?.isRunning == false {
+            Task { await resumeCapture() }
+        }
         if logTick % 10 == 0, CommandLine.arguments.contains("--log") {
             NSLog("LumaAnchor %@", diagnostics.overlayLines.joined(separator: " | "))
         }
