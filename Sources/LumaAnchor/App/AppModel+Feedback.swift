@@ -30,7 +30,7 @@ extension AppModel {
         case .zoomIn, .zoomOut, .toggleMagnifier:
             (settings.magnifierOn ? "Close-up " : "Size ") + "\(Int((settings.effectiveZoom * 100).rounded()))%"
         case .toggleStabilization: settings.stabilizationEnabled ? "Stabilization on" : "Stabilization off"
-        case .emergencyStop: ""
+        case .emergencyStop, .talk: ""
         }
     }
 

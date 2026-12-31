@@ -53,7 +53,7 @@ struct MenuPanel: View {
         if model.settings.voiceEnabled {
             VStack(alignment: .leading, spacing: 4) {
                 Text("VOICE").font(.caption.weight(.semibold)).kerning(0.4).foregroundStyle(.secondary)
-                Text(model.voiceProblem ?? (model.voiceHeard.isEmpty ? "Listening. Nothing heard yet."
+                Text(model.voiceProblem ?? (model.voiceHeard.isEmpty ? voiceIdleText
                         : "Heard: \(model.voiceHeard)"))
                     .foregroundStyle(model.voiceProblem == nil ? Color.primary : Color.red)
                     .fixedSize(horizontal: false, vertical: true)
@@ -119,6 +119,12 @@ struct MenuPanel: View {
                 Button("Relaunch", action: model.relaunch)
             }
         }
+    }
+
+    private var voiceIdleText: String {
+        model.settings.voiceHoldToTalk
+            ? "Hold \(model.settings.combo(for: .talk).label) and say a command."
+            : "Listening. Nothing heard yet."
     }
 
     private var footer: some View {

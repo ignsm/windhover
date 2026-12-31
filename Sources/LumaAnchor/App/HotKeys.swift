@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 enum HotKeyAction: UInt32, CaseIterable, Identifiable {
-    case recentre = 1, zoomIn, zoomOut, toggleStabilization, emergencyStop, toggleMagnifier
+    case recentre = 1, zoomIn, zoomOut, toggleStabilization, emergencyStop, toggleMagnifier, talk
 
     var id: String { String(rawValue) }
 
@@ -14,6 +14,7 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
         case .toggleStabilization: "Stabilization on or off"
         case .emergencyStop: "Stop showing at once"
         case .toggleMagnifier: "Close-up on or off"
+        case .talk: "Hold to speak a command"
         }
     }
 
@@ -26,6 +27,7 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
         case .toggleStabilization: return KeyCombo(keyCode: kVK_ANSI_S, modifiers: modifiers, keyName: "S")
         case .emergencyStop: return KeyCombo(keyCode: kVK_ANSI_Q, modifiers: modifiers, keyName: "Q")
         case .toggleMagnifier: return KeyCombo(keyCode: kVK_ANSI_M, modifiers: modifiers, keyName: "M")
+        case .talk: return KeyCombo(keyCode: kVK_Space, modifiers: modifiers, keyName: "Space")
         }
     }
 }
@@ -36,6 +38,7 @@ final class HotKeys {
     private var references: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
     var onAction: ((HotKeyAction) -> Void)?
+    var onRelease: ((HotKeyAction) -> Void)?
 
     /// Registers the given combos, replacing any registered before.
     func register(_ combos: [HotKeyAction: KeyCombo]) {
@@ -54,7 +57,10 @@ final class HotKeys {
 
     private func installHandler() {
         guard handler == nil else { return }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        var spec = [
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
+        ]
         let context = Unmanaged.passUnretained(self).toOpaque()
         InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
             guard let event, let context else { return noErr }
@@ -63,9 +69,10 @@ final class HotKeys {
                               MemoryLayout<EventHotKeyID>.size, nil, &id)
             if let action = HotKeyAction(rawValue: id.id) {
                 let keys = Unmanaged<HotKeys>.fromOpaque(context).takeUnretainedValue()
-                DispatchQueue.main.async { keys.onAction?(action) }
+                let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
+                DispatchQueue.main.async { released ? keys.onRelease?(action) : keys.onAction?(action) }
             }
             return noErr
-        }, 1, &spec, context, &handler)
+        }, 2, &spec, context, &handler)
     }
 }

@@ -28,6 +28,10 @@ struct VoiceSection: View {
     var body: some View {
         Section {
             Toggle("Listen for voice commands", isOn: $model.settings.voiceEnabled)
+            Picker("Listen", selection: $model.settings.voiceHoldToTalk) {
+                Text("All the time, after the wake word").tag(false)
+                Text("Only while I hold \(model.settings.combo(for: .talk).label)").tag(true)
+            }
             Picker("Language", selection: $model.settings.voiceLanguage) {
                 ForEach(VoiceLanguage.allCases) { Text($0.title).tag($0) }
             }
@@ -47,7 +51,7 @@ struct VoiceSection: View {
         } header: {
             Text("Voice commands")
         } footer: {
-            Text("Speech is recognised on this Mac and is not sent anywhere. Say the wake word first, then the command, in the language chosen above.")
+            Text("Speech is recognised on this Mac and is not sent anywhere. Say the wake word first, then the command, in the language chosen above. While the shortcut is held the wake word is not needed.")
         }
     }
 

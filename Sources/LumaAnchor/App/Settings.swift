@@ -97,6 +97,8 @@ struct Settings: Codable, Equatable {
     var manageMirroring = true
     var voiceEnabled = false
     var voiceLanguage = VoiceLanguage.preferred
+    /// Listen only while the talk shortcut is held, instead of all the time.
+    var voiceHoldToTalk = false
     /// Custom shortcuts by `HotKeyAction.id`; actions without an entry use their default.
     var shortcuts: [String: KeyCombo] = [:]
 
@@ -168,6 +170,7 @@ struct Settings: Codable, Equatable {
         manageMirroring = value(.manageMirroring, d.manageMirroring)
         voiceEnabled = value(.voiceEnabled, d.voiceEnabled)
         voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
+        voiceHoldToTalk = value(.voiceHoldToTalk, d.voiceHoldToTalk)
         keepInView = value(.keepInView, d.keepInView)
         magnifierOn = value(.magnifierOn, d.magnifierOn)
         let stored = value(.magnifierZoom, d.magnifierZoom)

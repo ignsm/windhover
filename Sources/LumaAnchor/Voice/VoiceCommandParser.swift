@@ -52,12 +52,15 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
 /// fires at most once however often the transcript is revised.
 struct VoiceCommandParser {
     let language: VoiceLanguage
+    /// Off when a held key already says the words are meant for the app.
+    var needsWakeWord = true
     private var handledWakeWords = 0
     /// Transcript up to the end of the last command acted on.
     private var handledText = ""
 
-    init(language: VoiceLanguage) {
+    init(language: VoiceLanguage, needsWakeWord: Bool = true) {
         self.language = language
+        self.needsWakeWord = needsWakeWord
     }
 
     /// Call when a new recognition task starts with an empty transcript.
@@ -83,6 +86,7 @@ struct VoiceCommandParser {
     }
 
     private func wakePositions(in text: String) -> [Range<String.Index>] {
+        guard needsWakeWord else { return [text.startIndex..<text.startIndex] }
         var found: [Range<String.Index>] = []
         for word in language.wakeWords {
             var start = text.startIndex

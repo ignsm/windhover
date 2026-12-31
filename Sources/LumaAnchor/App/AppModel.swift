@@ -57,6 +57,7 @@ final class AppModel {
         monitor.onChange = { [weak self] product in self?.glassesChanged(product) }
         monitor.start()
         hotKeys.onAction = { [weak self] action in self?.perform(action) }
+        hotKeys.onRelease = { [weak self] action in if action == .talk { self?.endTalk() } }
         registerHotKeys()
         setUpVoice()
         // `--start` begins showing at launch; `--log` writes the readings to the system log.
@@ -102,6 +103,7 @@ final class AppModel {
         case .zoomOut: zoom(by: -1)
         case .toggleStabilization: settings.stabilizationEnabled.toggle()
         case .toggleMagnifier: settings.magnifierOn.toggle()
+        case .talk: return beginTalk()
         case .emergencyStop: stop()
         }
         presenter?.flash(confirmation(for: action))
@@ -144,7 +146,8 @@ final class AppModel {
     private func settingsChanged(from old: Settings) {
         pushConfig()
         if settings.shortcuts != old.shortcuts { registerHotKeys() }
-        if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage { syncVoice() }
+        if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage
+            || settings.voiceHoldToTalk != old.voiceHoldToTalk { syncVoice() }
         guard phase == .showing else { return }
         if settings.leanIn != old.leanIn, settings.fixedInRoom {
             settings.trackingMode = settings.leanIn ? .sixDoF : .threeDoF

@@ -72,10 +72,27 @@ extension AppModel {
 
     func syncVoice() {
         voiceProblem = nil
-        if settings.voiceEnabled {
+        if settings.voiceEnabled, !settings.voiceHoldToTalk {
             voice.start(language: settings.voiceLanguage)
         } else {
             voice.stop()
+        }
+    }
+
+    /// Talk shortcut pressed: listen until it is let go. No wake word is needed.
+    func beginTalk() {
+        guard settings.voiceEnabled, settings.voiceHoldToTalk, !voice.isListening else { return }
+        voiceHeard = ""
+        voice.start(language: settings.voiceLanguage, needsWakeWord: false)
+        presenter?.flash("Listening…")
+    }
+
+    /// Talk shortcut let go: the last word gets a moment to be recognised, then the microphone closes.
+    func endTalk() {
+        guard settings.voiceHoldToTalk else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            if settings.voiceHoldToTalk { voice.stop() }
         }
     }
 

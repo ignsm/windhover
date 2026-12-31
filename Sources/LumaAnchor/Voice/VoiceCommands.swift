@@ -32,11 +32,13 @@ final class VoiceCommands {
     private var task: SFSpeechRecognitionTask?
     private var parser = VoiceCommandParser(language: .english)
     private var generation = 0
+    private var needsWakeWord = true
     private var lastCommand: (command: VoiceCommand, time: Date)?
     private(set) var isListening = false
 
-    func start(language: VoiceLanguage) {
+    func start(language: VoiceLanguage, needsWakeWord: Bool = true) {
         stop()
+        self.needsWakeWord = needsWakeWord
         generation += 1
         let current = generation
         AVCaptureDevice.requestAccess(for: .audio) { granted in
@@ -69,7 +71,7 @@ final class VoiceCommands {
             return report(.onDeviceUnavailable(language), generation: generation)
         }
         self.recognizer = recognizer
-        parser = VoiceCommandParser(language: language)
+        parser = VoiceCommandParser(language: language, needsWakeWord: needsWakeWord)
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else { return report(.audio("no input device"), generation: generation) }
