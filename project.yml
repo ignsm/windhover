@@ -1,0 +1,64 @@
+name: LumaAnchor
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ARCHS: arm64
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+targets:
+  LumaAnchor:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/LumaAnchor
+        excludes: ["**/*.metal"]
+      - path: Sources/LumaAnchor/Render/Shaders.metal
+        buildPhase:
+          copyFiles:
+            destination: resources
+      - Sources/Bridge
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lumaanchor.LumaAnchor
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge/LumaBridge.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Vendor/VitureSDK/include
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/Vendor/VitureSDK/aarch64
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"
+        ENABLE_HARDENED_RUNTIME: NO
+        COMBINE_HIDPI_IMAGES: YES
+    dependencies:
+      - framework: Vendor/VitureSDK/aarch64/libglasses.dylib
+        embed: true
+      - framework: Vendor/VitureSDK/aarch64/libcarina_vio.dylib
+        embed: true
+      - framework: Vendor/VitureSDK/aarch64/libusb-1.0.0.dylib
+        embed: true
+  LumaAnchorTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/LumaAnchorTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lumaanchor.LumaAnchorTests
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/LumaAnchor.app/Contents/MacOS/LumaAnchor
+    dependencies:
+      - target: LumaAnchor
+schemes:
+  LumaAnchor:
+    build:
+      targets:
+        LumaAnchor: all
+        LumaAnchorTests: [test]
+    test:
+      targets:
+        - LumaAnchorTests

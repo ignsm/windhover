@@ -1,0 +1,153 @@
+import AppKit
+import Metal
+import Observation
+
+enum OutputPhase: Equatable {
+    case idle, starting, showing
+    /// The glasses were unplugged while showing; output resumes when they return.
+    case waitingForGlasses
+}
+
+/// App state and the commands behind the menu panel and the hot keys.
+@MainActor
+@Observable
+final class AppModel {
+    var settings: Settings {
+        didSet {
+            guard settings != oldValue else { return }
+            SettingsStore.save(settings)
+            settingsChanged(from: oldValue)
+        }
+    }
+    var freezePose = false { didSet { pushConfig() } }
+    private(set) var phase = OutputPhase.idle
+    private(set) var glassesProductID: Int?
+    private(set) var trackerInfo = TrackerInfo()
+    private(set) var refreshRates: [Int] = []
+    private(set) var diagnostics = DiagnosticsSnapshot()
+    private(set) var gyroHistory: [Float] = []
+    var lastError: String?
+
+    @ObservationIgnored let tracker = HeadTracker()
+    @ObservationIgnored let trackerQueue = DispatchQueue(label: "lumaanchor.tracker")
+    @ObservationIgnored var capture: ScreenCapture?
+    @ObservationIgnored var presenter: GlassesPresenter?
+    @ObservationIgnored var displaysArranged = false
+    @ObservationIgnored var recentreToken = 0
+    @ObservationIgnored private let monitor = GlassesMonitor()
+    @ObservationIgnored private let hotKeys = HotKeys()
+    @ObservationIgnored private var timer: Timer?
+
+    var glassesConnected: Bool { glassesProductID != nil }
+    var isShowing: Bool { phase == .showing }
+
+    init() {
+        settings = SettingsStore.load()
+        monitor.onChange = { [weak self] product in self?.glassesChanged(product) }
+        monitor.start()
+        hotKeys.onAction = { [weak self] action in self?.perform(action) }
+        hotKeys.register()
+        // Release the glasses and put the displays back when the app quits.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stop() }
+        }
+    }
+
+    func toggleOutput() {
+        if phase == .idle { Task { await start() } } else { stop() }
+    }
+
+    func recentre() {
+        recentreToken += 1
+        pushConfig()
+    }
+
+    func zoom(by steps: Int) {
+        let range = Settings.zoomRange
+        let next = settings.zoom + Double(steps) * Settings.zoomStep
+        settings.zoom = min(max((next / Settings.zoomStep).rounded() * Settings.zoomStep, range.lowerBound),
+                            range.upperBound)
+    }
+
+    func resetToDefaults() {
+        settings = Settings()
+        freezePose = false
+    }
+
+    func perform(_ action: HotKeyAction) {
+        switch action {
+        case .recentre: recentre()
+        case .zoomIn: zoom(by: 1)
+        case .zoomOut: zoom(by: -1)
+        case .toggleStabilization: settings.stabilizationEnabled.toggle()
+        case .emergencyStop: stop()
+        }
+    }
+
+    func pushConfig() {
+        var config = RenderConfig()
+        config.settings = settings
+        config.freezePose = freezePose
+        config.recentreToken = recentreToken
+        if let screen = GlassesDisplay.find().flatMap(GlassesDisplay.screen(for:)) {
+            config.displaySize = SIMD2(Double(screen.frame.width * screen.backingScaleFactor),
+                                       Double(screen.frame.height * screen.backingScaleFactor))
+        }
+        presenter?.update(config)
+    }
+
+    func setPhase(_ newPhase: OutputPhase) {
+        phase = newPhase
+        if newPhase == .showing { startTimer() } else { stopTimer() }
+    }
+
+    func setTrackerInfo(_ info: TrackerInfo) { trackerInfo = info }
+
+    func refreshDisplayInfo() {
+        refreshRates = GlassesDisplay.find().map(GlassesDisplay.refreshRates(of:)) ?? []
+    }
+
+    private func glassesChanged(_ product: Int?) {
+        glassesProductID = product
+        refreshDisplayInfo()
+        if product == nil, phase == .showing || phase == .starting {
+            teardownOutput()
+            setPhase(.waitingForGlasses)
+        } else if product != nil, phase == .waitingForGlasses {
+            Task { await resumeAfterReconnect() }
+        }
+    }
+
+    private func settingsChanged(from old: Settings) {
+        pushConfig()
+        guard phase == .showing else { return }
+        if settings.trackingMode != old.trackingMode { reopenTracker() }
+        if settings.content != old.content || settings.captureScale != old.captureScale
+            || settings.showCursor != old.showCursor || settings.zoom != old.zoom {
+            Task { await syncCapture() }
+        }
+        if settings.refreshRate != old.refreshRate { Task { await restartOutput() } }
+    }
+
+    private func startTimer() {
+        guard timer == nil else { return }
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pollDiagnostics() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func pollDiagnostics() {
+        guard let presenter else { return }
+        diagnostics = presenter.diagnostics
+        gyroHistory = tracker.isOpen ? tracker.gyroHistory(count: 300) : []
+        if settings.showHUD { presenter.updateHUD(lines: diagnostics.overlayLines) }
+    }
+}

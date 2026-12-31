@@ -1,0 +1,156 @@
+import AppKit
+import Metal
+
+/// Starting, stopping and re-establishing the output on the glasses.
+extension AppModel {
+    func start() async {
+        guard phase == .idle || phase == .waitingForGlasses else { return }
+        lastError = nil
+        setPhase(.starting)
+        do {
+            guard glassesConnected, let glasses = GlassesDisplay.find() else { throw DisplayError.glassesDisplayMissing }
+            guard let source = GlassesDisplay.sourceDisplay(excluding: glasses) else {
+                throw DisplayError.sourceDisplayMissing
+            }
+            displaysArranged = true
+            try GlassesDisplay.arrange(glasses: glasses, source: source, refreshRate: settings.refreshRate,
+                                       manageMirroring: settings.manageMirroring)
+            let screen = try await waitForScreen(of: glasses)
+            let presenter = try makePresenter()
+            try await openTracker()
+            try await applyCapture()
+            guard phase == .starting else { return }
+            presenter.show(on: screen, frameRate: settings.refreshRate)
+            refreshDisplayInfo()
+            recentre()
+            setPhase(.showing)
+        } catch {
+            teardownOutput()
+            setPhase(.idle)
+            lastError = error.localizedDescription
+        }
+    }
+
+    func stop() {
+        teardownOutput()
+        setPhase(.idle)
+    }
+
+    func teardownOutput() {
+        presenter?.hide()
+        let capture = capture
+        Task { await capture?.stop() }
+        let tracker = tracker
+        trackerQueue.async { tracker.close() }
+        if displaysArranged {
+            GlassesDisplay.restore()
+            displaysArranged = false
+        }
+    }
+
+    /// The display and the USB device come back at slightly different moments, so retry for a while.
+    func resumeAfterReconnect() async {
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .seconds(1))
+            guard phase == .waitingForGlasses, glassesConnected else { return }
+            guard GlassesDisplay.find() != nil else { continue }
+            await start()
+            if phase == .showing { return }
+            guard phase == .idle else { return }
+            setPhase(.waitingForGlasses)
+        }
+        if phase == .waitingForGlasses { setPhase(.idle) }
+    }
+
+    func reopenTracker() {
+        Task {
+            do {
+                try await openTracker()
+                recentre()
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
+    }
+
+    func syncCapture() async {
+        do {
+            try await applyCapture()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func restartOutput() async {
+        guard phase == .showing else { return }
+        stop()
+        await start()
+    }
+
+    private func makePresenter() throws -> GlassesPresenter {
+        if let presenter { return presenter }
+        guard let device = MTLCreateSystemDefaultDevice() else {
+            throw RendererError.setupFailed("This Mac has no Metal device.")
+        }
+        let renderer = try Renderer(device: device)
+        let capture = ScreenCapture(device: device)
+        capture.onStop = { [weak self] error in
+            Task { @MainActor in self?.lastError = error?.localizedDescription }
+        }
+        let presenter = GlassesPresenter(renderer: renderer, tracker: tracker, capture: capture)
+        self.capture = capture
+        self.presenter = presenter
+        return presenter
+    }
+
+    private func waitForScreen(of display: CGDirectDisplayID) async throws -> NSScreen {
+        for _ in 0..<50 {
+            if !GlassesDisplay.isMirrored(display), let screen = GlassesDisplay.screen(for: display) { return screen }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        throw GlassesDisplay.isMirrored(display) ? DisplayError.stillMirrored : DisplayError.glassesDisplayMissing
+    }
+
+    private func openTracker() async throws {
+        let tracker = tracker
+        guard settings.trackingMode != .off, let product = glassesProductID else {
+            trackerQueue.async { tracker.close() }
+            return
+        }
+        let sixDoF = settings.trackingMode == .sixDoF
+        let info: TrackerInfo = try await withCheckedThrowingContinuation { continuation in
+            trackerQueue.async {
+                do {
+                    try tracker.open(productID: product, sixDoF: sixDoF)
+                    continuation.resume(returning: tracker.info)
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+        setTrackerInfo(info)
+    }
+
+    private func applyCapture() async throws {
+        guard let capture else { return }
+        guard settings.content == .desktop else {
+            await capture.stop()
+            return
+        }
+        guard let glasses = GlassesDisplay.find(), let source = GlassesDisplay.sourceDisplay(excluding: glasses) else {
+            throw DisplayError.sourceDisplayMissing
+        }
+        let native: Bool
+        switch settings.captureScale {
+        // At 100% one point maps to one glasses pixel; any other zoom resamples,
+        // and resampling from native pixels keeps more detail.
+        case .auto: native = abs(settings.zoom - 1) > 0.02
+        case .points: native = false
+        case .native: native = true
+        }
+        let options = ScreenCapture.Options(displayID: source, nativeScale: native, showCursor: settings.showCursor,
+                                            framesPerSecond: 120)
+        guard capture.options != options else { return }
+        try await capture.apply(options)
+    }
+}
