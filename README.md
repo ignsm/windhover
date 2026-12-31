@@ -1,18 +1,25 @@
 # LumaAnchor
 
-A native macOS menu bar app that pins the Mac desktop in space inside VITURE Luma Ultra XR glasses. It replaces SpaceWalker for desk work: text, Figma, a browser, a code editor.
+A native macOS app that pins the Mac desktop in space inside VITURE Luma Ultra XR glasses. It replaces SpaceWalker for desk work: text, Figma, a browser, a code editor.
 
 The goal is a picture as steady and as sharp as a direct cable connection. When the head is still the picture does not move at all, and wherever the geometry allows it the desktop reaches the glasses pixel for pixel.
 
 Everything runs on the Mac. No server, no network, no account.
+
+LumaAnchor is an independent project. It is not affiliated with or endorsed by VITURE.
 
 ## What it does
 
 - Finds the glasses over USB and reconnects after they are unplugged.
 - Reads the fused head pose from the official VITURE SDK: 3DoF, or 6DoF with the glasses' cameras.
 - Captures one display with ScreenCaptureKit and draws it with Metal on the glasses display, in step with its 120 Hz refresh.
-- Keeps the virtual monitor fixed in space, with zoom from 50% to 200% and recentring.
-- Has a test pattern and live measurements to tell tracking noise from resampling artefacts.
+- Keeps the virtual monitor fixed in the room or fixed to the head, with recentring.
+- Size from 25% to 100%, shown with the matching distance in metres, and a separate close-up of 125% to 200% for small details.
+- When you turn away, the monitor can stay where it is or come along once most of it has left the view. It returns to its place when you look back.
+- Can show the room through the camera in the glasses while you are turned away.
+- Optional sharpening for text.
+- Shortcuts that work in any app and can be changed.
+- Has a test chart and live measurements to tell tracking noise from resampling artefacts.
 - Optional: voice commands recognised on the Mac, and automatic tuning of the stabilisation to your own head tremor.
 
 ## Requirements
@@ -67,28 +74,46 @@ build/LumaAnchor.app/Contents/MacOS/LumaAnchor --selftest
 ## First run
 
 1. Quit SpaceWalker. Plug in the glasses.
-2. Open LumaAnchor: an eyeglasses icon appears in the menu bar.
-3. Press **Start**. macOS asks for Screen Recording permission once. Allow it, then press **Start** again.
+2. Open LumaAnchor. It has a control window and an eyeglasses icon in the menu bar with the same controls.
+3. Press **Start**. macOS asks for Screen Recording permission once. Allow it, then press **Relaunch** in the control window.
 4. If the glasses mirror the Mac display, LumaAnchor turns mirroring off for as long as it is showing and puts it back on Stop or Quit.
 5. Look straight ahead and press **Recenter**.
 
 | Shortcut | Action |
 |---|---|
 | ⌃⌥⌘R | Recenter |
-| ⌃⌥⌘↑ / ⌃⌥⌘↓ | Bring the monitor closer / push it back |
+| ⌃⌥⌘↑ / ⌃⌥⌘↓ | Larger / smaller |
+| ⌃⌥⌘M | Close-up on or off |
 | ⌃⌥⌘S | Stabilization on or off |
-| ⌃⌥⌘Q | Stop showing at once |
+| ⌃⌥⌘Space | Hold to speak a command |
+| ⌃⌥⌘Q | Stop showing |
+
+Change any of them in **Settings → Shortcuts**.
+
+`open build/LumaAnchor.app --args --start` starts showing at launch.
+
+## Permissions
+
+| Permission | Needed for | When macOS asks |
+|---|---|---|
+| Screen Recording | Capturing the desktop | First Start |
+| Accessibility | Moving windows that macOS opens on the glasses display back to the Mac display | When you press **Allow…** |
+| Camera | The room view | When you turn the room view on |
+| Microphone and Speech Recognition | Voice commands | When you turn voice commands on |
+
+Only Screen Recording is required.
 
 ## Sharpness
 
-- **Zoom 100%** shows one desktop point on one glasses pixel. With tracking off, or at rest with pixel snap, nothing is resampled.
-- At any other zoom the desktop is captured at native Retina pixels. A smaller picture is averaged over each pixel's footprint, so a pushed-back monitor stays sharp and does not shimmer.
-- **Projection → Flat pan** with **Keep the monitor level** off moves the picture without perspective or rotation. A resting picture is then a pixel-for-pixel copy everywhere, at the cost of slightly wrong geometry near the edges during head turns.
-- Texture sampling for comparison: nearest, bilinear, sharp bilinear, bicubic, trilinear mipmaps with anisotropy.
+- **Size 100%** shows one desktop point on one glasses pixel. With tracking off, or at rest with pixel snap, nothing is resampled.
+- At any other size the desktop is captured at native Retina pixels. A smaller picture is averaged over each pixel's footprint, so a pushed-back monitor stays sharp and does not shimmer.
+- **Text → Sharpest** moves the picture without perspective or rotation. A resting picture is then a pixel-for-pixel copy everywhere, at the cost of slightly wrong geometry near the edges during head turns. **True perspective** keeps the geometry exact.
+- **Sharpness** adds contrast-adaptive sharpening on top.
+- Texture sampling for comparison, in **Settings → Expert**: nearest, bilinear, sharp bilinear, bicubic, trilinear mipmaps with anisotropy.
 
 ## Stabilisation
 
-Each mechanism has its own switch in **Advanced Settings** so it can be compared alone. Presets: Off, Low, Medium, High, Custom.
+The control window has one switch and three strengths: Low, Medium, High. Each mechanism also has its own switch in **Settings → Stabilization** so it can be compared alone.
 
 | Mechanism | What it does |
 |---|---|
@@ -100,17 +125,19 @@ Each mechanism has its own switch in **Advanced Settings** so it can be compared
 | Adaptive prediction | Pose prediction covers the time to the next frame in motion and fades to zero at rest, where it would only amplify gyro noise. |
 | Late pose sampling | The pose is read inside the display-link callback, right before drawing. Reading it takes about 0.05 ms. |
 
-**Tune to My Head** measures five seconds of your natural tremor and fits the rest thresholds and the lock to it.
+**Tune to My Head** measures five seconds of your natural tremor and fits the rest thresholds and the lock to it. The result is the fourth strength, **Tuned to me**.
 
 ## Diagnostics
 
-**Diagnostics…** has a test pattern (1 px lines, checkerboards, small text, interface shapes), frame rate and frame times, raw and filtered pose, a gyro noise chart, and the micro-jitter of the monitor centre in pixels before and after stabilisation. The same readings can be shown inside the glasses.
+**Diagnostics…** has a test chart (1 px lines, checkerboards, small text, interface shapes), frame rate and frame times, raw and filtered pose, a gyro noise chart, and the micro-jitter of the monitor centre in pixels before and after stabilisation. The same readings can be shown inside the glasses.
 
 **Freeze the head pose, keep drawing** separates the two possible causes of shimmer. If it stays with the pose frozen, it comes from resampling or the display. If it goes away, it comes from tracking noise.
 
 ## Voice commands
 
-Off by default; turn them on in Advanced Settings. Recognition is on-device only. Say the wake word, then the command: “Luma, center”, “Luma, closer”, “Luma, farther”, “Luma, stop”. Russian is supported: «Люма, центр», «Люма, ближе», «Люма, дальше».
+Off by default; turn them on in **Settings → Voice**. Recognition is on-device only. Say the wake word, then the command: “Luma, center”, “Luma, closer”, “Luma, farther”, “Luma, stop”. Russian is supported: «Люма, центр», «Люма, ближе», «Люма, дальше». Commands are heard only in the language chosen in the settings.
+
+By default the app listens all the time and acts only after the wake word. It can instead listen only while the talk shortcut is held; the wake word is then not needed.
 
 ## SDK and firmware notes
 
@@ -128,13 +155,24 @@ LumaAnchor does not touch the glasses firmware or SpaceWalker.
 Sources/Bridge/            C layer over libglasses
 Sources/LumaAnchor/
   App/                     state, settings, hot keys, start and stop
-  Glasses/                 USB hot-plug, display arrangement
+  Glasses/                 USB hot-plug, display arrangement, window rescue
   Tracking/                SDK wrapper, pose maths
   Stabilization/           filters, rest lock, auto-tuning
   Render/                  Metal renderer, pixel mapping, test pattern
-  Capture/                 ScreenCaptureKit
+  Capture/                 ScreenCaptureKit, the camera in the glasses
   Diagnostics/             jitter and frame meters
   Voice/                   on-device voice commands
-  UI/                      menu panel, settings, diagnostics
-Tools/probe/               stand-alone SDK probe used during bring-up
+  SelfTest/                the `--selftest` checks
+  UI/                      control window, settings, diagnostics
+Tools/probe/               stand-alone SDK probe used during bring-up; the project does not build it
 ```
+
+## Acknowledgements
+
+- The bicubic sampler follows the nine-tap Catmull-Rom technique described by Matt Pettineo.
+- The sharpening follows the contrast-adaptive sharpening idea from AMD FidelityFX CAS.
+- The stabilisation uses the One Euro filter by Géry Casiez, Nicolas Roussel and Daniel Vogel.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The VITURE SDK is not part of this repository and is licensed separately by VITURE.

@@ -19,7 +19,7 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>The glasses' tracking cameras are used for 6DoF head tracking.</string>
+	<string>The camera in the glasses shows the room when you turn away from the screen, if you turn that on.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone is used to hear voice commands when you turn them on.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
