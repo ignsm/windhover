@@ -24,8 +24,8 @@ final class AppModel {
     private(set) var glassesProductID: Int?
     private(set) var trackerInfo = TrackerInfo()
     private(set) var refreshRates: [Int] = []
-    private(set) var diagnostics = DiagnosticsSnapshot()
-    private(set) var gyroHistory: [Float] = []
+    var diagnostics = DiagnosticsSnapshot()
+    var gyroHistory: [Float] = []
     var lastError: String? {
         didSet { if let lastError { NSLog("LumaAnchor error: %@", lastError) } }
     }
@@ -50,8 +50,8 @@ final class AppModel {
     @ObservationIgnored private let monitor = GlassesMonitor()
     @ObservationIgnored private let hotKeys = HotKeys()
     @ObservationIgnored let voice = VoiceCommands()
-    @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var logTick = 0
+    @ObservationIgnored var timer: Timer?
+    @ObservationIgnored var logTick = 0
 
     var glassesConnected: Bool { glassesProductID != nil }
     var isShowing: Bool { phase == .showing }
@@ -172,34 +172,5 @@ final class AppModel {
 
     private func registerHotKeys() {
         hotKeys.register(Dictionary(uniqueKeysWithValues: HotKeyAction.allCases.map { ($0, settings.combo(for: $0)) }))
-    }
-
-    private func startTimer() {
-        guard timer == nil else { return }
-        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pollDiagnostics() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-    }
-
-    private func stopTimer() {
-        timer?.invalidate()
-        timer = nil
-    }
-
-    private func pollDiagnostics() {
-        guard let presenter else { return }
-        diagnostics = presenter.diagnostics
-        gyroHistory = tracker.isOpen ? tracker.gyroHistory(count: 300) : []
-        if settings.showHUD { presenter.updateHUD(lines: diagnostics.overlayLines) }
-        logTick += 1
-        if logTick % 5 == 1 { rescueWindows() }
-        if logTick % 10 == 0, settings.content == .desktop, capture?.isRunning == false {
-            Task { await resumeCapture() }
-        }
-        if logTick % 10 == 0, CommandLine.arguments.contains("--log") {
-            NSLog("LumaAnchor %@", diagnostics.overlayLines.joined(separator: " | "))
-        }
     }
 }
