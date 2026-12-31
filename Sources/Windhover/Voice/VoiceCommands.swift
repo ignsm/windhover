@@ -32,6 +32,7 @@ final class VoiceCommands {
     private var parser = VoiceCommandParser(language: .english)
     private var generation = 0
     private var hasTap = false
+    private var isWanted = false
     private var lastCommand: (command: AppCommand, time: Date)?
     private var engineObserver: NSObjectProtocol?
     private(set) var isListening = false
@@ -48,6 +49,7 @@ final class VoiceCommands {
 
     func start(language: VoiceLanguage, needsWakeWord: Bool = true) {
         stop()
+        isWanted = true
         parser = VoiceCommandParser(language: language, needsWakeWord: needsWakeWord)
         let current = generation
         AVCaptureDevice.requestAccess(for: .audio) { granted in
@@ -64,6 +66,7 @@ final class VoiceCommands {
 
     func stop() {
         generation += 1
+        isWanted = false
         isListening = false
         task?.cancel()
         task = nil
@@ -73,7 +76,7 @@ final class VoiceCommands {
     }
 
     private func restartAfterDeviceChange() {
-        guard isListening, !engine.isRunning else { return }
+        guard isWanted, !engine.isRunning else { return }
         start(language: parser.language, needsWakeWord: parser.needsWakeWord)
     }
 

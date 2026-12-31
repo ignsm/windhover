@@ -6,10 +6,12 @@ import ScreenCaptureKit
 enum CaptureError: LocalizedError {
     case displayNotFound
     case permissionDenied
+    case stoppedWhileStarting
 
     var errorDescription: String? {
         switch self {
         case .displayNotFound: "The display to capture is not available."
+        case .stoppedWhileStarting: "macOS stopped the screen capture as it started."
         case .permissionDenied:
             "Screen Recording permission is needed. Allow Windhover in System Settings → Privacy & Security → "
                 + "Screen & System Audio Recording, then relaunch Windhover."
@@ -37,6 +39,8 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private let state = OSAllocatedUnfairLock(initialState: State())
     @MainActor private var stream: SCStream?
     @MainActor private var display: SCDisplay?
+    @MainActor private var startingStream: SCStream?
+    @MainActor private var startingStreamDied = false
     @MainActor private var lastOperation: Task<Void, Never>?
     @MainActor private(set) var options: Options?
     @MainActor var onStop: (() -> Void)?
@@ -79,6 +83,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
 
     @MainActor
     private func applyNow(_ options: Options) async throws {
+        guard self.options != options else { return }
         guard let stream, let display, self.options?.displayID == options.displayID else {
             try await startNow(options)
             return
@@ -104,13 +109,17 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
                               delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         state.withLockUnchecked {
-            $0 = State(pointSize: SIMD2(Double(display.width), Double(display.height)),
+            $0 = State(frame: $0.frame, pointSize: SIMD2(Double(display.width), Double(display.height)),
                        source: ObjectIdentifier(stream))
         }
+        startingStream = stream
+        startingStreamDied = false
+        defer { startingStream = nil }
         do {
             try await stream.startCapture()
+            if startingStreamDied { throw CaptureError.stoppedWhileStarting }
         } catch {
-            state.withLockUnchecked { $0 = State() }
+            state.withLockUnchecked { $0.source = nil }
             throw error
         }
         self.stream = stream
@@ -172,6 +181,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         Task { @MainActor in
+            if self.startingStream === stream { self.startingStreamDied = true }
             guard self.stream === stream else { return }
             self.forgetStream()
             self.onStop?()

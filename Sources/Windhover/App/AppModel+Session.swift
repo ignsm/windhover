@@ -23,10 +23,7 @@ extension AppModel {
             try await bringUp(session: mine)
             return .started
         } catch {
-            guard mine == session else {
-                await releaseWhatACancelledStartOpened()
-                return .cancelled
-            }
+            guard mine == session else { return .cancelled }
             teardownOutput()
             setPhase(.idle)
             lastError = error.localizedDescription
@@ -41,7 +38,7 @@ extension AppModel {
         }
         displaysArranged = true
         try GlassesDisplay.arrange(glasses: glasses, source: source, manageMirroring: settings.manageMirroring)
-        let screen = try await waitForScreen(of: glasses)
+        let screen = try await waitForScreen(of: glasses, session: mine)
         try stillCurrent(mine)
         let presenter = try makePresenter()
         try await openTracker()
@@ -67,12 +64,6 @@ extension AppModel {
 
     private func stillCurrent(_ mine: Int) throws {
         if mine != session { throw CancellationError() }
-    }
-
-    private func releaseWhatACancelledStartOpened() async {
-        guard phase == .idle || phase == .waitingForGlasses else { return }
-        await capture?.stop()
-        closeTracker()
     }
 
     func stop() {
@@ -102,8 +93,11 @@ extension AppModel {
             try? await Task.sleep(for: .seconds(1))
             guard phase == .waitingForGlasses, glassesConnected else { return }
             guard GlassesDisplay.find() != nil else { continue }
-            guard await start() == .failed else { return }
-            setPhase(.waitingForGlasses)
+            if await start() == .failed {
+                setPhase(.waitingForGlasses)
+            } else if phase != .waitingForGlasses {
+                return
+            }
         }
         if phase == .waitingForGlasses { setPhase(.idle) }
     }
@@ -126,8 +120,9 @@ extension AppModel {
         return presenter
     }
 
-    private func waitForScreen(of display: CGDirectDisplayID) async throws -> NSScreen {
+    private func waitForScreen(of display: CGDirectDisplayID, session mine: Int) async throws -> NSScreen {
         for _ in 0..<50 {
+            try stillCurrent(mine)
             if !GlassesDisplay.isMirrored(display), let screen = GlassesDisplay.screen(for: display) { return screen }
             try? await Task.sleep(for: .milliseconds(100))
         }

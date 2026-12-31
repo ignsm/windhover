@@ -16,7 +16,7 @@ final class AppModel {
         }
     }
     var freezePose = false { didSet { pushConfig() } }
-    var isRecordingShortcut = false { didSet { registerHotKeys() } }
+    var recordingShortcut: AppCommand? { didSet { registerHotKeys() } }
     private(set) var phase = OutputPhase.idle
     var glassesProductID: Int?
     var diagnostics = DiagnosticsSnapshot()
@@ -126,7 +126,7 @@ final class AppModel {
     }
 
     func registerHotKeys() {
-        guard !isRecordingShortcut else {
+        guard recordingShortcut == nil else {
             hotKeys.register([:])
             return
         }

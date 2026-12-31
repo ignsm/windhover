@@ -5,7 +5,6 @@ import SwiftUI
 struct ShortcutRow: View {
     let command: AppCommand
     @Bindable var model: AppModel
-    @State private var isRecording = false
     @State private var monitor: Any?
     @State private var clash: AppCommand?
 
@@ -25,7 +24,15 @@ struct ShortcutRow: View {
             }
         }
         .onDisappear(perform: stop)
+        .onChange(of: model.recordingShortcut) { _, recording in
+            if recording != command { removeMonitor() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            stop()
+        }
     }
+
+    private var isRecording: Bool { model.recordingShortcut == command }
 
     private var problem: String? {
         if let clash { return "Already used for “\(clash.title)”" }
@@ -34,8 +41,7 @@ struct ShortcutRow: View {
 
     private func record() {
         clash = nil
-        isRecording = true
-        model.isRecordingShortcut = true
+        model.recordingShortcut = command
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if Int(event.keyCode) == kVK_Escape {
                 stop()
@@ -53,10 +59,12 @@ struct ShortcutRow: View {
     }
 
     private func stop() {
-        guard isRecording else { return }
+        removeMonitor()
+        if isRecording { model.recordingShortcut = nil }
+    }
+
+    private func removeMonitor() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
-        isRecording = false
-        model.isRecordingShortcut = false
     }
 }

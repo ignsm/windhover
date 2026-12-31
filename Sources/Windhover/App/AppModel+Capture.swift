@@ -14,7 +14,6 @@ extension AppModel {
         let plan = settings.capturePlan
         let options = ScreenCapture.Options(displayID: source, nativeScale: plan.nativeScale,
                                             showCursor: plan.showCursor, framesPerSecond: 120)
-        guard capture.options != options else { return }
         try await capture.apply(options)
     }
 

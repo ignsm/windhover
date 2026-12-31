@@ -25,12 +25,13 @@ extension AppModel {
     func reopenTracker() {
         let mine = session
         Task {
+            guard mine == session else { return }
             do {
                 try await openTracker()
                 guard mine == session else { return }
                 recentreWhenSettled(session: mine)
             } catch {
-                lastError = error.localizedDescription
+                if mine == session { lastError = error.localizedDescription }
             }
         }
     }
