@@ -3,7 +3,6 @@ import SwiftUI
 struct NotConnectedView: View {
     var problem: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isSearching = false
 
     var body: some View {
         VStack(spacing: 28) {
@@ -30,19 +29,25 @@ struct NotConnectedView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
-        .onAppear { isSearching = true }
     }
 
     private var beacon: some View {
         ZStack {
-            ForEach(0..<2, id: \.self) { ring in
-                Circle()
-                    .strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1.5)
-                    .frame(width: 116, height: 116)
-                    .scaleEffect(isSearching && !reduceMotion ? 1.55 : 1)
-                    .opacity(isSearching && !reduceMotion ? 0 : 1)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 2.4).repeatForever(autoreverses: false)
-                        .delay(Double(ring) * 1.2), value: isSearching)
+            if !reduceMotion {
+                TimelineView(.animation) { timeline in
+                    let seconds = timeline.date.timeIntervalSinceReferenceDate
+                    ZStack {
+                        ForEach(0..<2, id: \.self) { ring in
+                            let progress = (seconds / 2.4 + Double(ring) / 2).truncatingRemainder(dividingBy: 1)
+                            let eased = 1 - (1 - progress) * (1 - progress)
+                            Circle()
+                                .strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1.5)
+                                .frame(width: 116, height: 116)
+                                .scaleEffect(1 + 0.55 * eased)
+                                .opacity(1 - eased)
+                        }
+                    }
+                }
             }
             Circle()
                 .fill(Color.accentColor.opacity(0.12))

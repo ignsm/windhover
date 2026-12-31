@@ -15,14 +15,29 @@ extension AppModel {
         pushConfig()
         if settings.shortcuts != old.shortcuts { registerHotKeys() }
         if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage
-            || settings.voiceHoldToTalk != old.voiceHoldToTalk { syncVoice() }
+            || settings.voiceHoldToTalk != old.voiceHoldToTalk
+            || settings.voiceWakeWord != old.voiceWakeWord { syncVoice() }
         guard phase == .showing else { return }
+        if settings.screenSlots != old.screenSlots {
+            Task {
+                stop()
+                await start()
+            }
+            return
+        }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
         if settings.capturePlan != old.capturePlan { Task { await syncCapture() } }
         if settings.showsRoom != old.showsRoom { syncCamera() }
     }
 
     func applySettingsChangedWhileStarting() async {
+        if settings.screenSlots != arrangedSlots {
+            Task {
+                stop()
+                await start()
+            }
+            return
+        }
         if openedTrackingMode != settings.trackingMode { reopenTracker() }
         await syncCapture()
         syncCamera()

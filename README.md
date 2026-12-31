@@ -14,6 +14,7 @@ Windhover is an independent project. It is not affiliated with or endorsed by VI
 - Reads the fused head pose from the official VITURE SDK: 3DoF, or 6DoF with the glasses' cameras.
 - Captures one display with ScreenCaptureKit and draws it with Metal on the glasses display, in step with its 120 Hz refresh.
 - Keeps the virtual monitor fixed in the room or fixed to the head, with recentring.
+- One to three screens side by side in an arc. The extra ones are virtual displays that macOS treats as real monitors.
 - Size from 25% to 100%, shown with the matching distance in metres, and a separate close-up of 125% to 200% for small details.
 - When you turn away, the monitor can stay where it is or come along once most of it has left the view. It returns to its place when you look back.
 - Can show the room through the camera in the glasses while you are turned away.
@@ -74,7 +75,7 @@ build/Windhover.app/Contents/MacOS/Windhover --selftest
 ## First run
 
 1. Quit SpaceWalker. Plug in the glasses.
-2. Open Windhover. It has a control window and an eyeglasses icon in the menu bar with the same controls.
+2. Open Windhover. It has a control window with a sidebar of sections, and an eyeglasses icon in the menu bar with Start and Recenter.
 3. Press **Start**. macOS asks for Screen Recording permission once. Allow it, then press **Relaunch** in the control window.
 4. If the glasses mirror the Mac display, Windhover turns mirroring off for as long as it is showing and puts it back on Stop or Quit.
 5. Look straight ahead and press **Recenter**.
@@ -111,9 +112,15 @@ Only Screen Recording is required.
 - **Sharpness** adds contrast-adaptive sharpening on top.
 - Texture sampling for comparison, in **Settings → Expert**: nearest, bilinear, sharp bilinear, bicubic, trilinear mipmaps with anisotropy.
 
+## Extra screens
+
+**Screens** in the Screen section adds one or two screens beside the main one. They appear in System Settings → Displays for as long as Windhover is showing, and windows are dragged onto them like onto any monitor. Turn your head to look at a neighbour; Recenter puts the main screen in front of you. Drag the main screen in the small arrangement under **Screens** to put it on the left, in the middle or on the right.
+
+The extra screens are made through a CoreGraphics interface that Apple does not document. If a macOS update removes it, the Screens control disappears and the app keeps working with one screen. `--selftest` reports whether the interface is present.
+
 ## Stabilisation
 
-The control window has one switch and three strengths: Low, Medium, High. Each mechanism also has its own switch in **Settings → Stabilization** so it can be compared alone.
+The **Steadiness** section has one switch and three strengths: Low, Medium, High. Each mechanism also has its own switch below them so it can be compared alone.
 
 | Mechanism | What it does |
 |---|---|
@@ -129,13 +136,13 @@ The control window has one switch and three strengths: Low, Medium, High. Each m
 
 ## Diagnostics
 
-**Diagnostics…** has a test chart (1 px lines, checkerboards, small text, interface shapes), frame rate and frame times, raw and filtered pose, a gyro noise chart, and the micro-jitter of the monitor centre in pixels before and after stabilisation. The same readings can be shown inside the glasses.
+The **Diagnostics** section has a test chart (1 px lines, checkerboards, small text, interface shapes), frame rate and frame times, raw and filtered pose, a gyro noise chart, and the micro-jitter of the monitor centre in pixels before and after stabilisation. The same readings can be shown inside the glasses.
 
 **Freeze the head pose, keep drawing** separates the two possible causes of shimmer. If it stays with the pose frozen, it comes from resampling or the display. If it goes away, it comes from tracking noise.
 
 ## Voice commands
 
-Off by default; turn them on in **Settings → Voice**. Recognition is on-device only. Say the wake word, then the command: “Windhover, center”, “Windhover, closer”, “Windhover, farther”, “Windhover, stop”. Russian is supported: «Виндховер, центр», «Виндховер, ближе», «Виндховер, дальше». Commands are heard only in the language chosen in the settings.
+Off by default; turn them on in the **Voice** section. Recognition is on-device only. Say the wake word, then the command: “Glasses, center”, “Glasses, closer”, “Glasses, farther”, “Glasses, stop”. The wake word can be changed to any word the recogniser hears well. Russian is supported: «Виндховер, центр», «Виндховер, ближе», «Виндховер, дальше». Commands are heard only in the language chosen in the settings.
 
 By default the app listens all the time and acts only after the wake word. It can instead listen only while the talk shortcut is held; the wake word is then not needed.
 

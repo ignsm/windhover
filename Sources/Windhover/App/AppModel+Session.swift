@@ -37,7 +37,13 @@ extension AppModel {
             throw DisplayError.sourceDisplayMissing
         }
         displaysArranged = true
-        try GlassesDisplay.arrange(glasses: glasses, source: source, manageMirroring: settings.manageMirroring)
+        let slots = settings.screenSlots
+        arrangedSlots = slots
+        try GlassesDisplay.stopMirroring(of: [glasses, source], allowed: settings.manageMirroring)
+        let extras = try await virtualDisplays.create(count: slots.count - 1, matching: source)
+        try stillCurrent(mine)
+        try GlassesDisplay.arrange(glasses: glasses, source: source, extras: extras,
+                                   slots: slots, manageMirroring: settings.manageMirroring)
         let screen = try await waitForScreen(of: glasses, session: mine)
         try stillCurrent(mine)
         let presenter = try makePresenter()
@@ -50,7 +56,7 @@ extension AppModel {
 
         isWarmingUp = true
         recentre()
-        presenter.show(on: screen)
+        presenter.show(on: GlassesDisplay.screen(for: glasses) ?? screen)
         try? await Task.sleep(for: .milliseconds(600))
         try stillCurrent(mine)
         recentre()
@@ -76,9 +82,10 @@ extension AppModel {
         isWarmingUp = false
         camera?.stop()
         presenter?.hide()
-        let capture = capture
-        Task { await capture?.stop() }
+        let captures = [capture].compactMap { $0 } + extraCaptures
+        Task { for capture in captures { await capture.stop() } }
         closeTracker()
+        virtualDisplays.removeAll()
         if displaysArranged {
             GlassesDisplay.restore()
             displaysArranged = false
@@ -108,13 +115,16 @@ extension AppModel {
             throw RendererError.setupFailed("This Mac has no Metal device.")
         }
         let renderer = try Renderer(device: device)
-        let capture = ScreenCapture(device: device)
-        capture.onStop = { [weak self] in
-            Task { @MainActor in await self?.resumeCapture() }
+        let captures = (0..<Settings.maximumScreenCount).map { _ in ScreenCapture(device: device) }
+        for capture in captures {
+            capture.onStop = { [weak self] in
+                Task { @MainActor in await self?.resumeCapture() }
+            }
         }
         let camera = GlassesCamera(device: device)
-        let presenter = GlassesPresenter(renderer: renderer, tracker: tracker, capture: capture, camera: camera)
-        self.capture = capture
+        let presenter = GlassesPresenter(renderer: renderer, tracker: tracker, captures: captures, camera: camera)
+        capture = captures[0]
+        extraCaptures = Array(captures.dropFirst())
         self.camera = camera
         self.presenter = presenter
         return presenter

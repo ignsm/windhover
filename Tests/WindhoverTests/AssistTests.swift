@@ -5,52 +5,52 @@ import XCTest
 final class VoiceCommandParserTests: XCTestCase {
     func testCommandAfterTheTranscriptStartsOverIsHeard() {
         var parser = VoiceCommandParser(language: .russian)
-        XCTAssertEqual(parser.consume("виндховер центр"), [.recentre])
-        XCTAssertEqual(parser.consume("виндховер центр"), [])
-        XCTAssertEqual(parser.consume("виндховер"), [])
-        XCTAssertEqual(parser.consume("виндховер ближе"), [.zoomIn])
+        XCTAssertEqual(parser.consume("очки центр"), [.recentre])
+        XCTAssertEqual(parser.consume("очки центр"), [])
+        XCTAssertEqual(parser.consume("очки"), [])
+        XCTAssertEqual(parser.consume("очки ближе"), [.zoomIn])
     }
 
     func testCommandNeedsTheWakeWord() {
         var parser = VoiceCommandParser(language: .english)
         XCTAssertEqual(parser.consume("please stop the meeting and zoom in"), [])
-        XCTAssertEqual(parser.consume("please stop the meeting and zoom in windhover center"), [.recentre])
+        XCTAssertEqual(parser.consume("please stop the meeting and zoom in glasses center"), [.recentre])
     }
 
     func testGrowingTranscriptFiresEachCommandOnce() {
         var parser = VoiceCommandParser(language: .english)
-        XCTAssertEqual(parser.consume("Windhover"), [])
-        XCTAssertEqual(parser.consume("Windhover zoom"), [])
-        XCTAssertEqual(parser.consume("Windhover zoom out"), [.zoomOut])
-        XCTAssertEqual(parser.consume("Windhover zoom out a bit"), [])
-        XCTAssertEqual(parser.consume("Windhover zoom out a bit Windhover closer"), [.zoomIn])
+        XCTAssertEqual(parser.consume("Glasses"), [])
+        XCTAssertEqual(parser.consume("Glasses zoom"), [])
+        XCTAssertEqual(parser.consume("Glasses zoom out"), [.zoomOut])
+        XCTAssertEqual(parser.consume("Glasses zoom out a bit"), [])
+        XCTAssertEqual(parser.consume("Glasses zoom out a bit Glasses closer"), [.zoomIn])
         parser.reset()
-        XCTAssertEqual(parser.consume("Windhover closer"), [.zoomIn])
+        XCTAssertEqual(parser.consume("Glasses closer"), [.zoomIn])
     }
 
     func testZoomInAndZoomOutAreToldApart() {
         var parser = VoiceCommandParser(language: .english)
-        XCTAssertEqual(parser.consume("windhover zoom in windhover zoom out windhover farther windhover bigger"),
+        XCTAssertEqual(parser.consume("glasses zoom in glasses zoom out glasses farther glasses bigger"),
                        [.zoomIn, .zoomOut, .zoomOut, .zoomIn])
     }
 
     func testCommandFarFromTheWakeWordIsIgnored() {
         var parser = VoiceCommandParser(language: .english)
-        XCTAssertEqual(parser.consume("windhover is the name of the app that I found last week so stop"), [])
+        XCTAssertEqual(parser.consume("glasses is the name of the app that I found last week so stop"), [])
     }
 
     func testRussianPhrases() {
         var parser = VoiceCommandParser(language: .russian)
-        XCTAssertEqual(parser.consume("Виндховер, по центру"), [.recentre])
-        XCTAssertEqual(parser.consume("Виндховер, по центру. Виндховер дальше"), [.zoomOut])
-        XCTAssertEqual(parser.consume("Виндховер, по центру. Виндховер дальше виндховер ближе виндховер стабилизацию виндховер стоп"),
+        XCTAssertEqual(parser.consume("Очки, по центру"), [.recentre])
+        XCTAssertEqual(parser.consume("Очки, по центру. Очки дальше"), [.zoomOut])
+        XCTAssertEqual(parser.consume("Очки, по центру. Очки дальше очки ближе очки стабилизацию очки стоп"),
                        [.zoomIn, .toggleStabilization, .stop])
     }
 
     func testEveryCommandHasAnExampleInBothLanguages() {
         for language in VoiceLanguage.allCases {
-            XCTAssertEqual(Set(language.examples.map(\.command)), Set(AppCommand.spoken))
-            for example in language.examples {
+            XCTAssertEqual(Set(language.examples(wakeWord: "").map(\.command)), Set(AppCommand.spoken))
+            for example in language.examples(wakeWord: "") {
                 var parser = VoiceCommandParser(language: language)
                 XCTAssertEqual(parser.consume(example.phrase), [example.command], example.phrase)
             }

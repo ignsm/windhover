@@ -2,6 +2,8 @@ import Foundation
 
 struct Settings: Codable, Equatable {
     var zoom = 1.0
+    var screenCount = 1
+    var mainScreenPosition = MainScreenPosition.centre
     var magnifierOn = false
     var magnifierZoom = 1.5
     var trackingMode = TrackingMode.threeDoF
@@ -13,6 +15,7 @@ struct Settings: Codable, Equatable {
     var rollCompensation = false
     var keepInView = true
     var showSurroundings = false
+    var roomAfterHiddenShare = 0.35
     var leanIn = false {
         didSet { if fixedInRoom { trackingMode = leanIn ? .sixDoF : .threeDoF } }
     }
@@ -29,9 +32,12 @@ struct Settings: Codable, Equatable {
     var voiceEnabled = false
     var voiceLanguage = VoiceLanguage.preferred
     var voiceHoldToTalk = false
+    var voiceWakeWord = ""
     var shortcuts: [String: KeyCombo] = [:]
 
     static let zoomRange = 0.25...1.0
+    static let roomAfterRange = 0.1...0.65
+    static let maximumScreenCount = 1 + VirtualDisplays.maximumCount
     static let magnifierSteps = [1.25, 1.5, 1.75, 2.0]
     static let magnifierRange = 1.25...2.0
     static let referenceDistance = 2.0
@@ -51,6 +57,25 @@ struct Settings: Codable, Equatable {
 
     func shortcutLabel(for command: AppCommand) -> String {
         combo(for: command)?.label ?? "None"
+    }
+
+    var mainScreenIndex: Int {
+        get {
+            switch mainScreenPosition {
+            case .left: 0
+            case .centre: screenCount == 3 ? 1 : 0
+            case .right: screenCount - 1
+            }
+        }
+        set {
+            mainScreenPosition = newValue <= 0 ? .left : (newValue >= screenCount - 1 ? .right : .centre)
+        }
+    }
+
+    var screenSlots: [Int] { ScreenArc.slots(count: screenCount, mainIndex: mainScreenIndex) }
+
+    var roomThreshold: Double {
+        keepInView ? min(roomAfterHiddenShare, SceneGeometry.latestRoomThresholdOnLeash) : roomAfterHiddenShare
     }
 
     var showsRoom: Bool { showSurroundings && fixedInRoom }
@@ -94,6 +119,8 @@ struct Settings: Codable, Equatable {
         }
         let d = Settings()
         zoom = min(max(value(.zoom, d.zoom), Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+        screenCount = min(max(value(.screenCount, d.screenCount), 1), Self.maximumScreenCount)
+        mainScreenPosition = value(.mainScreenPosition, d.mainScreenPosition)
         trackingMode = value(.trackingMode, d.trackingMode)
         preset = value(.preset, d.preset)
         leanIn = value(.leanIn, trackingMode == .sixDoF)
@@ -114,8 +141,11 @@ struct Settings: Codable, Equatable {
         voiceEnabled = value(.voiceEnabled, d.voiceEnabled)
         voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
         voiceHoldToTalk = value(.voiceHoldToTalk, d.voiceHoldToTalk)
+        voiceWakeWord = value(.voiceWakeWord, d.voiceWakeWord)
         keepInView = value(.keepInView, d.keepInView)
         showSurroundings = value(.showSurroundings, d.showSurroundings)
+        roomAfterHiddenShare = min(max(value(.roomAfterHiddenShare, d.roomAfterHiddenShare), Self.roomAfterRange.lowerBound),
+                                   Self.roomAfterRange.upperBound)
         magnifierOn = value(.magnifierOn, d.magnifierOn)
         let stored = value(.magnifierZoom, d.magnifierZoom)
         magnifierZoom = Self.magnifierSteps.min { abs($0 - stored) < abs($1 - stored) } ?? d.magnifierZoom

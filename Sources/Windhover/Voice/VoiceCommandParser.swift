@@ -14,8 +14,11 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
         Locale.preferredLanguages.first?.hasPrefix("ru") == true ? .russian : .english
     }
 
-    var wakeWords: [String] {
-        self == .english ? ["windhover", "wind hover", "windhaver", "wind over"] : ["виндховер", "винд ховер", "виндховир", "винтховер"]
+    var defaultWakeWord: String { self == .english ? "Glasses" : "Очки" }
+
+    func wakeWord(custom: String) -> String {
+        let word = custom.trimmingCharacters(in: .whitespacesAndNewlines)
+        return word.isEmpty ? defaultWakeWord : word
     }
 
     var phrases: [(command: AppCommand, words: [String])] {
@@ -39,20 +42,22 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var examples: [(command: AppCommand, phrase: String)] {
-        let wake = self == .english ? "Windhover" : "Виндховер"
+    func examples(wakeWord: String) -> [(command: AppCommand, phrase: String)] {
+        let wake = self.wakeWord(custom: wakeWord)
         return phrases.map { ($0.command, "\(wake), \($0.words[0])") }
     }
 }
 
 struct VoiceCommandParser {
     let language: VoiceLanguage
+    let wakeWord: String
     var needsWakeWord = true
     private var handledWakeWords = 0
     private var handledText = ""
 
-    init(language: VoiceLanguage, needsWakeWord: Bool = true) {
+    init(language: VoiceLanguage, wakeWord: String = "", needsWakeWord: Bool = true) {
         self.language = language
+        self.wakeWord = language.wakeWord(custom: wakeWord).lowercased()
         self.needsWakeWord = needsWakeWord
     }
 
@@ -79,7 +84,7 @@ struct VoiceCommandParser {
     private func wakePositions(in text: String) -> [Range<String.Index>] {
         guard needsWakeWord else { return [text.startIndex..<text.startIndex] }
         var found: [Range<String.Index>] = []
-        for word in language.wakeWords {
+        for word in [wakeWord] {
             var start = text.startIndex
             while let range = text.range(of: word, range: start..<text.endIndex) {
                 found.append(range)

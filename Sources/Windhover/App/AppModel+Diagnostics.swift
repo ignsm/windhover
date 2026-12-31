@@ -22,7 +22,7 @@ extension AppModel {
         if settings.showHUD { presenter.updateHUD(lines: diagnostics.overlayLines) }
         pollCount += 1
         if pollCount % 5 == 1 { rescueWindows() }
-        if pollCount % 10 == 0, settings.content == .desktop, capture?.isRunning == false {
+        if pollCount % 10 == 0, settings.content == .desktop, !isCaptureComplete {
             Task { await resumeCapture() }
         }
     }

@@ -1,43 +1,8 @@
 import SwiftUI
 
-struct SettingsView: View {
-    @Bindable var model: AppModel
-
-    var body: some View {
-        TabView {
-            tab("Picture", "rectangle.on.rectangle") {
-                Section {
-                    Toggle("Lean in to look closer (6DoF)", isOn: $model.settings.leanIn)
-                    Toggle("Stay level with the room when the head tilts", isOn: $model.settings.rollCompensation)
-                    Toggle("Show the pointer", isOn: $model.settings.showCursor)
-                } footer: {
-                    Text("Leaning in needs a lit room with some detail in view, and a few seconds to learn it.")
-                }
-            }
-            tab("Stabilization", "scope") { StabilizationSettingsView(model: model) }
-            tab("Shortcuts", "keyboard") {
-                Section {
-                    ForEach(AppCommand.withShortcut) { ShortcutRow(command: $0, model: model) }
-                } footer: {
-                    Text("Press Change, then the keys. A function key works alone; other keys need ⌃, ⌥ or ⌘.")
-                }
-            }
-            tab("Voice", "mic") { VoiceSection(model: model) }
-            tab("Expert", "wrench.and.screwdriver") { ExpertSettings(model: model) }
-        }
-        .frame(width: 600, height: 620)
-    }
-
-    private func tab<Content: View>(_ title: String, _ image: String,
-                                    @ViewBuilder content: () -> Content) -> some View {
-        Form(content: content)
-            .formStyle(.grouped)
-            .tabItem { Label(title, systemImage: image) }
-    }
-}
-
 struct ExpertSettings: View {
     @Bindable var model: AppModel
+    @State private var confirmsReset = false
 
     var body: some View {
         Section("Optics") {
@@ -67,6 +32,14 @@ struct ExpertSettings: View {
             Text("Desktop")
         } footer: {
             Text("Auto captures one texel per point at 100% size, which maps 1:1 to the glasses, and native pixels at any other size.")
+        }
+        Section {
+            Button("Reset All Settings…") { confirmsReset = true }
+                .confirmationDialog("Reset all settings?", isPresented: $confirmsReset) {
+                    Button("Reset", role: .destructive, action: model.resetToDefaults)
+                } message: {
+                    Text("Size, stabilization tuning and shortcuts go back to their defaults.")
+                }
         }
     }
 }

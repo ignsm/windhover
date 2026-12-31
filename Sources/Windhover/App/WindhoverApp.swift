@@ -6,25 +6,15 @@ struct WindhoverApp: App {
 
     var body: some Scene {
         Window("Windhover", id: "control") {
-            MenuPanel(model: model)
+            ControlWindow(model: model)
         }
-        .windowResizability(.contentSize)
-        .defaultSize(width: 440, height: (NSScreen.main?.visibleFrame.height ?? 1100) / 2)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 780, height: 640)
 
         MenuBarExtra("Windhover", systemImage: model.isShowing ? "eyeglasses" : "eyeglasses.slash") {
-            MenuPanel(model: model, fixedHeight: 640)
+            MenuPanel(model: model)
         }
         .menuBarExtraStyle(.window)
-
-        Window("Settings", id: "settings") {
-            SettingsView(model: model)
-        }
-        .windowResizability(.contentSize)
-
-        Window("Diagnostics", id: "diagnostics") {
-            DiagnosticsView(model: model)
-        }
-        .windowResizability(.contentSize)
     }
 }
 

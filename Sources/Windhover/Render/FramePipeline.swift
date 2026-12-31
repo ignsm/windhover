@@ -14,9 +14,15 @@ struct FrameTiming {
     var presentation: Double
 }
 
+struct ScreenSource {
+    var textureSize = SIMD2<Double>(1, 1)
+    var pointSize = SIMD2<Double>(1, 1)
+}
+
 struct FramePipeline {
     struct Result {
-        var mapping = ScreenMapping()
+        var mappings = [ScreenMapping()]
+        var mapping: ScreenMapping { mappings[0] }
         var rawPose = Pose.identity
         var pose = Pose.identity
         var stabilizer = Stabilizer.Output()
@@ -34,7 +40,7 @@ struct FramePipeline {
     private var stabilizer = Stabilizer()
     private var anchor: Pose?
     private var frozen: Pose?
-    private var snapTarget: SIMD2<Double>?
+    private var snapTargets: [SIMD2<Double>?] = []
     private var recentreToken: Int?
     private var lastTime: Double?
     private var deferredSample: TrackerSample?
@@ -45,25 +51,25 @@ struct FramePipeline {
 
     mutating func prepare(config: RenderConfig, tracker: HeadTracker, textureSize: SIMD2<Double>,
                           pointSize: SIMD2<Double>, timing: FrameTiming) -> Result {
+        prepare(config: config, tracker: tracker,
+                screens: [ScreenSource(textureSize: textureSize, pointSize: pointSize)], timing: timing)
+    }
+
+    mutating func prepare(config: RenderConfig, tracker: HeadTracker, screens: [ScreenSource],
+                          timing: FrameTiming) -> Result {
         let settings = config.settings
         let params = settings.activeStabilization
         var result = Result()
-        var layout = SceneLayout()
-        layout.displaySize = config.displaySize
-        layout.diagonalFOVDegrees = settings.diagonalFOVDegrees
-        layout.textureSize = textureSize
-        layout.pointSize = pointSize
-        layout.zoom = settings.effectiveZoom
-        layout.distance = settings.distanceMetres
-        layout.projection = settings.projection
-        layout.rollCompensation = settings.rollCompensation
+        let layouts = screens.map { Self.layout(for: $0, config: config) }
+        let layout = layouts[0]
+        let slots = ScreenArc.slots(count: layouts.count, mainIndex: settings.mainScreenIndex)
         result.texelsPerPixel = 1 / layout.pixelsPerTexel
 
         let dt = min(max(timing.now - (lastTime ?? timing.now - 1.0 / 120), 1.0 / 480), 0.1)
         lastTime = timing.now
 
         guard settings.trackingMode != .off, tracker.isOpen else {
-            return headLocked(result, layout: layout)
+            return headLocked(result, layouts: layouts)
         }
         let speed = Double(tracker.imuState().angularSpeed)
         result.headSpeed = speed
@@ -80,7 +86,7 @@ struct FramePipeline {
             result.trackerStable = sample.isStable
             hasPose = true
         }
-        guard hasPose else { return headLocked(result, layout: layout) }
+        guard hasPose else { return headLocked(result, layouts: layouts) }
         result.trackerActive = true
         result.rawPose = lastRaw
         result.stabilizer = stabilizer.process(raw: lastRaw, speed: speed, dt: dt, params: params)
@@ -96,28 +102,34 @@ struct FramePipeline {
         if anchor == nil || recentreToken != config.recentreToken {
             anchor = SceneGeometry.anchor(for: pose)
             recentreToken = config.recentreToken
-            snapTarget = nil
+            snapTargets = []
         }
         var monitor = anchor ?? .identity
         if settings.keepInView {
-            monitor = SceneGeometry.leashed(anchor: monitor, head: pose, layout: layout)
+            monitor = ScreenArc.leashed(anchor: monitor, head: pose, layouts: layouts, slots: slots)
         }
         result.pose = pose
-        result.mapping = SceneGeometry.mapping(head: pose, anchor: monitor, layout: layout)
+        let step = ScreenArc.step(layout: layout)
+        let poses = slots.map { ScreenArc.pose(base: monitor, slot: $0, step: step) }
+        result.mappings = zip(poses, layouts).map { SceneGeometry.mapping(head: pose, anchor: $0, layout: $1) }
 
-        let drawnCentre = SceneGeometry.projectedCentre(head: pose, anchor: monitor, layout: layout)
-        let share = drawnCentre.map { SceneGeometry.visibleShare(centre: $0, layout: layout) } ?? 0
-        let away = min(max((0.8 - share) / 0.25, 0), 1)
-        result.turnedAway = away * away * (3 - 2 * away)
+        let share = min(1, zip(poses, layouts).compactMap { screen, layout in
+            SceneGeometry.projectedCentre(head: pose, anchor: screen, layout: layout)
+                .map { SceneGeometry.visibleShare(centre: $0, layout: layout) }
+        }.reduce(0, +))
+        result.turnedAway = SceneGeometry.roomOpacity(visibleShare: share, threshold: settings.roomThreshold)
 
         let still = result.stabilizer.isResting || result.isFrozen
-        if params.pixelSnapEnabled, still, result.mapping.isVisible,
-           let snapped = result.mapping.snapped(at: layout.displayCentre, target: snapTarget) {
-            result.mapping = snapped.mapping
-            snapTarget = snapped.target
-            result.isPixelSnapped = true
-        } else {
-            snapTarget = nil
+        if snapTargets.count != layouts.count { snapTargets = Array(repeating: nil, count: layouts.count) }
+        for index in layouts.indices {
+            if params.pixelSnapEnabled, still, result.mappings[index].isVisible,
+               let snapped = result.mappings[index].snapped(at: layout.displayCentre, target: snapTargets[index]) {
+                result.mappings[index] = snapped.mapping
+                snapTargets[index] = snapped.target
+                if index == 0 { result.isPixelSnapped = true }
+            } else {
+                snapTargets[index] = nil
+            }
         }
         if let point = SceneGeometry.projectedCentre(head: lastRaw, anchor: monitor, layout: layout) {
             rawJitter.add(point)
@@ -128,10 +140,25 @@ struct FramePipeline {
         return result
     }
 
-    private mutating func headLocked(_ base: Result, layout: SceneLayout) -> Result {
+    private static func layout(for screen: ScreenSource, config: RenderConfig) -> SceneLayout {
+        let settings = config.settings
+        var layout = SceneLayout()
+        layout.displaySize = config.displaySize
+        layout.diagonalFOVDegrees = settings.diagonalFOVDegrees
+        layout.textureSize = screen.textureSize
+        layout.pointSize = screen.pointSize
+        layout.zoom = settings.effectiveZoom
+        layout.distance = settings.distanceMetres
+        layout.projection = settings.projection
+        layout.rollCompensation = settings.rollCompensation
+        return layout
+    }
+
+    private mutating func headLocked(_ base: Result, layouts: [SceneLayout]) -> Result {
         var result = base
-        let mapping = SceneGeometry.headLocked(layout: layout)
-        result.mapping = mapping.snapped(at: layout.displayCentre)?.mapping ?? mapping
+        let mapping = SceneGeometry.headLocked(layout: layouts[0])
+        result.mappings = Array(repeating: ScreenMapping(isVisible: false), count: layouts.count)
+        result.mappings[0] = mapping.snapped(at: layouts[0].displayCentre)?.mapping ?? mapping
         result.isPixelSnapped = true
         anchor = nil
         hasPose = false

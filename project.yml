@@ -27,7 +27,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.windhover.Windhover
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge/GlassesBridge.h
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge/Bridging.h
+        CLANG_ENABLE_OBJC_ARC: YES
         HEADER_SEARCH_PATHS: $(SRCROOT)/Vendor/VitureSDK/include
         LIBRARY_SEARCH_PATHS: $(SRCROOT)/Vendor/VitureSDK/aarch64
         LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"

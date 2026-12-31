@@ -5,16 +5,24 @@ extension AppModel {
     func applyCapture() async throws {
         guard let capture else { return }
         guard settings.content == .desktop else {
-            await capture.stop()
+            for capture in [capture] + extraCaptures { await capture.stop() }
             return
         }
         guard let glasses = GlassesDisplay.find(), let source = GlassesDisplay.sourceDisplay(excluding: glasses) else {
             throw DisplayError.sourceDisplayMissing
         }
         let plan = settings.capturePlan
-        let options = ScreenCapture.Options(displayID: source, nativeScale: plan.nativeScale,
+        var options = ScreenCapture.Options(displayID: source, nativeScale: plan.nativeScale,
                                             showCursor: plan.showCursor, framesPerSecond: 120)
         try await capture.apply(options)
+        for (index, extra) in extraCaptures.enumerated() {
+            guard index < virtualDisplays.ids.count else {
+                await extra.stop()
+                continue
+            }
+            options.displayID = virtualDisplays.ids[index]
+            try await extra.apply(options)
+        }
     }
 
     func syncCapture() async {
@@ -41,5 +49,10 @@ extension AppModel {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+
+    var isCaptureComplete: Bool {
+        guard let capture else { return true }
+        return capture.isRunning && extraCaptures.prefix(virtualDisplays.ids.count).allSatisfy(\.isRunning)
     }
 }
