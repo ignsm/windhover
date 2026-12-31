@@ -15,19 +15,20 @@ struct AdvancedSettingsView: View {
                 Picker("Projection", selection: $model.settings.projection) {
                     ForEach(ProjectionMode.allCases) { Text($0.title).tag($0) }
                 }
-                Toggle("Keep the monitor level when the head tilts", isOn: $model.settings.rollCompensation)
+                SliderRow(title: "Sharpening", value: $model.settings.sharpness, range: 0...1, step: 0.05,
+                          format: "%.2f", note: "0 leaves the picture untouched. Higher values make text edges crisper.")
+                Toggle("Keep the monitor in view when the head turns away", isOn: $model.settings.keepInView)
+                Toggle("Stay level with the room when the head tilts", isOn: $model.settings.rollCompensation)
             } header: {
                 Text("Picture")
             } footer: {
-                Text("Flat pan moves the picture without perspective. With head tilt compensation off and pixel snap on, a resting picture is copied pixel for pixel, as with a direct connection.")
+                Text("Flat pan moves the picture without perspective. With “stay level with the room” off and pixel snap on, a resting picture is copied pixel for pixel, as with a direct connection.")
             }
 
             Section("Geometry") {
                 SliderRow(title: "Diagonal field of view", value: $model.settings.diagonalFOVDegrees, range: 40...60,
                           step: 0.5, format: "%.1f", unit: "°",
                           note: "If the monitor swims when you turn your head, adjust this until it stays put.")
-                SliderRow(title: "Monitor distance (6DoF)", value: $model.settings.virtualDistanceMetres,
-                          range: 0.5...4, step: 0.1, format: "%.1f", unit: "m")
             }
 
             Section("Latency") {
@@ -56,20 +57,10 @@ struct AdvancedSettingsView: View {
             VoiceSection(model: model)
 
             Section("Shortcuts") {
-                shortcut("Recenter", .recentre)
-                shortcut("Zoom in", .zoomIn)
-                shortcut("Zoom out", .zoomOut)
-                shortcut("Stabilization on or off", .toggleStabilization)
-                shortcut("Stop showing at once", .emergencyStop)
+                ForEach(HotKeyAction.allCases) { ShortcutRow(action: $0, model: model) }
             }
         }
         .formStyle(.grouped)
         .frame(minWidth: 520, idealWidth: 560, minHeight: 560, idealHeight: 760)
-    }
-
-    private func shortcut(_ title: String, _ action: HotKeyAction) -> some View {
-        LabeledContent(title) {
-            Text(action.keyLabel).monospaced().foregroundStyle(.secondary)
-        }
     }
 }

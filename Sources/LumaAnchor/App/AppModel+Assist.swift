@@ -52,8 +52,9 @@ extension AppModel {
         guard let capture, capture.options != nil, let glasses = GlassesDisplay.find() else { return }
         let display = SIMD2(Double(CGDisplayPixelsWide(glasses)), Double(CGDisplayPixelsHigh(glasses)))
         let fit = min(display.x / capture.pointSize.x, display.y / capture.pointSize.y)
-        let stepped = (fit / Settings.zoomStep).rounded(.down) * Settings.zoomStep
-        settings.zoom = min(max(stepped, Settings.zoomRange.lowerBound), Settings.zoomRange.upperBound)
+        // Round away from the viewer so the whole desktop stays inside the view.
+        let metres = (Settings.referenceDistance / fit / Settings.distanceStep).rounded(.up) * Settings.distanceStep
+        settings.distanceMetres = metres
     }
 
     func setUpVoice() {
@@ -78,8 +79,8 @@ extension AppModel {
     func perform(_ command: VoiceCommand) {
         switch command {
         case .recentre: recentre()
-        case .zoomIn: zoom(by: 2)
-        case .zoomOut: zoom(by: -2)
+        case .zoomIn: zoom(by: 3)
+        case .zoomOut: zoom(by: -3)
         case .toggleStabilization: settings.stabilizationEnabled.toggle()
         case .stop: if phase != .idle { stop() }
         case .start: if phase == .idle { Task { await start() } }

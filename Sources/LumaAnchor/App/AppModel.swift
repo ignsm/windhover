@@ -52,7 +52,7 @@ final class AppModel {
         monitor.onChange = { [weak self] product in self?.glassesChanged(product) }
         monitor.start()
         hotKeys.onAction = { [weak self] action in self?.perform(action) }
-        hotKeys.register()
+        registerHotKeys()
         setUpVoice()
         // `--start` begins showing at launch; `--log` writes the readings to the system log.
         if CommandLine.arguments.contains("--start") { Task { await start() } }
@@ -72,11 +72,9 @@ final class AppModel {
         pushConfig()
     }
 
+    /// Positive steps bring the monitor closer, 10 cm each.
     func zoom(by steps: Int) {
-        let range = Settings.zoomRange
-        let next = settings.zoom + Double(steps) * Settings.zoomStep
-        settings.zoom = min(max((next / Settings.zoomStep).rounded() * Settings.zoomStep, range.lowerBound),
-                            range.upperBound)
+        settings.distanceMetres -= Double(steps) * 0.1
     }
 
     func resetToDefaults() {
@@ -130,6 +128,7 @@ final class AppModel {
 
     private func settingsChanged(from old: Settings) {
         pushConfig()
+        if settings.shortcuts != old.shortcuts { registerHotKeys() }
         if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage { syncVoice() }
         guard phase == .showing else { return }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
@@ -138,6 +137,10 @@ final class AppModel {
             Task { await syncCapture() }
         }
         if settings.refreshRate != old.refreshRate { Task { await restartOutput() } }
+    }
+
+    private func registerHotKeys() {
+        hotKeys.register(Dictionary(uniqueKeysWithValues: HotKeyAction.allCases.map { ($0, settings.combo(for: $0)) }))
     }
 
     private func startTimer() {

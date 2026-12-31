@@ -17,7 +17,7 @@ struct MenuPanel: View {
                 .disabled(model.phase == .idle && !model.glassesConnected)
                 Button("Recenter", action: model.recentre)
                     .disabled(!model.isShowing || model.settings.trackingMode == .off)
-                    .help(HotKeyAction.recentre.keyLabel)
+                    .help(model.settings.combo(for: .recentre).label)
             }
             .controlSize(.large)
 
@@ -54,17 +54,28 @@ struct MenuPanel: View {
     private var controls: some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
             GridRow {
-                Text("Zoom")
+                Text("Distance")
                 HStack(spacing: 8) {
-                    Slider(value: $model.settings.zoom, in: Settings.zoomRange, step: Settings.zoomStep)
-                    Text("\(Int((model.settings.zoom * 100).rounded()))%")
+                    Slider(value: $model.settings.distanceMetres, in: Settings.distanceRange)
+                    Text(String(format: "%.2f m", model.settings.distanceMetres))
                         .monospacedDigit()
-                        .frame(width: 44, alignment: .trailing)
-                    Button("Fit", action: model.fitZoomToView)
-                        .controlSize(.small)
-                        .disabled(!model.isShowing || model.settings.content != .desktop)
-                        .help("Largest size at which the whole desktop is in view")
+                        .frame(width: 52, alignment: .trailing)
                 }
+            }
+            GridRow {
+                Text("")
+                HStack(spacing: 8) {
+                    Text("\(Int((model.settings.zoom * 100).rounded()))% size")
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("1:1") { model.settings.distanceMetres = Settings.referenceDistance }
+                        .help("2.00 m: one desktop point on one glasses pixel, the sharpest picture")
+                    Button("Fit", action: model.fitZoomToView)
+                        .disabled(!model.isShowing || model.settings.content != .desktop)
+                        .help("Nearest distance at which the whole desktop is in view")
+                }
+                .controlSize(.small)
             }
             GridRow {
                 Text("Tracking")
@@ -82,7 +93,7 @@ struct MenuPanel: View {
                     Toggle("On", isOn: $model.settings.stabilizationEnabled)
                         .toggleStyle(.switch)
                         .controlSize(.small)
-                        .help(HotKeyAction.toggleStabilization.keyLabel)
+                        .help(model.settings.combo(for: .toggleStabilization).label)
                 }
             }
             GridRow {
@@ -91,6 +102,14 @@ struct MenuPanel: View {
                     Text("Highest").tag(0)
                     ForEach(model.refreshRates, id: \.self) { Text("\($0) Hz").tag($0) }
                 }
+            }
+            GridRow {
+                Text("Follow")
+                Toggle("Keep the monitor in view when I turn away", isOn: $model.settings.keepInView)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .help("The monitor stays fixed until a head turn would cut it off, then moves along at the edge")
             }
             GridRow {
                 Text("Show")

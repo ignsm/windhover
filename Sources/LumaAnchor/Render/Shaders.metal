@@ -7,6 +7,7 @@ struct Uniforms {
     int samplingMode;      // 0 nearest, 1 bilinear, 2 sharp bilinear, 3 bicubic, 4 mipmapped
     int visible;
     float4 hudRect;        // x, y, width, height in display pixels; width 0 = hidden
+    float sharpness;       // 0 = off
 };
 
 struct VertexOut {
@@ -54,6 +55,23 @@ static float4 sampleSharpBilinear(texture2d<float> source, sampler linearSampler
     float2 range = 0.5 - 0.5 / scale;
     float2 f = (centred - clamp(centred, -range, range)) * scale + 0.5;
     return source.sample(linearSampler, (base + f) / size, level(0));
+}
+
+// Contrast-adaptive sharpening on the display grid: boosts the centre against
+// its four neighbours, less where contrast is already high, and never beyond
+// the local range, so letters get crisper edges without halos.
+static float3 sharpen(texture2d<float> source, sampler linearSampler, float3 centre, float2 texel, float2 size,
+                      float2 ddx, float2 ddy, float amount) {
+    float3 a = source.sample(linearSampler, (texel - ddy) / size, level(0)).rgb;
+    float3 b = source.sample(linearSampler, (texel - ddx) / size, level(0)).rgb;
+    float3 c = source.sample(linearSampler, (texel + ddx) / size, level(0)).rgb;
+    float3 d = source.sample(linearSampler, (texel + ddy) / size, level(0)).rgb;
+    float3 low = min(centre, min(min(a, b), min(c, d)));
+    float3 high = max(centre, max(max(a, b), max(c, d)));
+    float3 headroom = min(low, 1.0 - high) / max(high, float3(1e-4));
+    float3 weight = -sqrt(saturate(headroom)) * mix(0.125, 0.2, amount) * amount * 1.6;
+    float3 result = (centre + (a + b + c + d) * weight) / (1.0 + 4.0 * weight);
+    return clamp(result, low, high);
 }
 
 // Box filter over the pixel footprint: an n x n grid of bilinear taps.
@@ -116,6 +134,9 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
             default:
                 sampled = source.sample(linearSampler, uv, level(0));
                 break;
+            }
+            if (u.sharpness > 0.0) {
+                sampled.rgb = sharpen(source, linearSampler, sampled.rgb, texel, u.textureSize, ddx, ddy, u.sharpness);
             }
             color = sampled.rgb * coverage;
         }

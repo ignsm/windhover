@@ -62,6 +62,32 @@ enum SceneGeometry {
              position: head.position)
     }
 
+    /// Leash: when the head turns so far that the monitor would be cut off by the
+    /// edge of the display, the anchor is dragged along so the monitor stays at
+    /// that edge. A monitor larger than the display is held so the view never
+    /// leaves it. Within those limits the anchor does not move.
+    static func leashed(anchor: Pose, head: Pose, layout: SceneLayout) -> Pose {
+        let half = layout.pointSize * layout.zoom / 2
+        let limit = simd_abs(layout.displaySize / 2 - half)
+        let f = layout.focalLength
+        var result = anchor
+        // Yaw and pitch interact off the axes, so a few steps close the remaining gap.
+        for _ in 0..<6 {
+            guard let centre = projectedCentre(head: head, anchor: result, layout: layout) else {
+                return self.anchor(for: head)
+            }
+            let offset = centre - layout.displayCentre
+            let allowed = simd_clamp(offset, -limit, limit)
+            guard simd_length(offset - allowed) > 1e-3 else { break }
+            // Turn by the difference of the viewing angles, which is exact on the display axes.
+            let yaw = result.orientation.yaw + atan(offset.x / f) - atan(allowed.x / f)
+            let turn = atan(offset.y / f) - atan(allowed.y / f)
+            let pitch = min(max(result.orientation.pitch + turn, radians(-80)), radians(80))
+            result = Pose(orientation: simd_quatd(yaw: yaw, pitch: pitch), position: anchor.position)
+        }
+        return result
+    }
+
     /// Head orientation used for rendering; without roll compensation the
     /// monitor stays upright relative to the head.
     static func renderOrientation(_ head: Pose, layout: SceneLayout) -> simd_quatd {

@@ -59,7 +59,7 @@ struct FramePipeline {
         layout.textureSize = textureSize
         layout.pointSize = pointSize
         layout.zoom = settings.zoom
-        layout.distance = settings.virtualDistanceMetres
+        layout.distance = settings.distanceMetres
         layout.projection = settings.projection
         layout.rollCompensation = settings.rollCompensation
         result.texelsPerPixel = 1 / layout.pixelsPerTexel
@@ -101,6 +101,9 @@ struct FramePipeline {
             anchor = SceneGeometry.anchor(for: pose)
             recentreToken = config.recentreToken
             snapTarget = nil
+        }
+        if settings.keepInView, !result.isFrozen, let current = anchor {
+            anchor = SceneGeometry.leashed(anchor: current, head: pose, layout: layout)
         }
         let monitor = anchor ?? .identity
         result.pose = pose

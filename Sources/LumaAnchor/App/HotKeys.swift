@@ -1,27 +1,29 @@
+import AppKit
 import Carbon.HIToolbox
-import Foundation
 
-enum HotKeyAction: UInt32, CaseIterable {
+enum HotKeyAction: UInt32, CaseIterable, Identifiable {
     case recentre = 1, zoomIn, zoomOut, toggleStabilization, emergencyStop
 
-    /// All shortcuts use Control + Option + Command with this key.
-    var keyCode: Int {
+    var id: String { String(rawValue) }
+
+    var title: String {
         switch self {
-        case .recentre: kVK_ANSI_R
-        case .zoomIn: kVK_UpArrow
-        case .zoomOut: kVK_DownArrow
-        case .toggleStabilization: kVK_ANSI_S
-        case .emergencyStop: kVK_ANSI_Q
+        case .recentre: "Recenter"
+        case .zoomIn: "Bring closer"
+        case .zoomOut: "Push back"
+        case .toggleStabilization: "Stabilization on or off"
+        case .emergencyStop: "Stop showing at once"
         }
     }
 
-    var keyLabel: String {
+    var defaultCombo: KeyCombo {
+        let modifiers: NSEvent.ModifierFlags = [.control, .option, .command]
         switch self {
-        case .recentre: "⌃⌥⌘R"
-        case .zoomIn: "⌃⌥⌘↑"
-        case .zoomOut: "⌃⌥⌘↓"
-        case .toggleStabilization: "⌃⌥⌘S"
-        case .emergencyStop: "⌃⌥⌘Q"
+        case .recentre: return KeyCombo(keyCode: kVK_ANSI_R, modifiers: modifiers, keyName: "R")
+        case .zoomIn: return KeyCombo(keyCode: kVK_UpArrow, modifiers: modifiers, keyName: "↑")
+        case .zoomOut: return KeyCombo(keyCode: kVK_DownArrow, modifiers: modifiers, keyName: "↓")
+        case .toggleStabilization: return KeyCombo(keyCode: kVK_ANSI_S, modifiers: modifiers, keyName: "S")
+        case .emergencyStop: return KeyCombo(keyCode: kVK_ANSI_Q, modifiers: modifiers, keyName: "Q")
         }
     }
 }
@@ -33,7 +35,22 @@ final class HotKeys {
     private var handler: EventHandlerRef?
     var onAction: ((HotKeyAction) -> Void)?
 
-    func register() {
+    /// Registers the given combos, replacing any registered before.
+    func register(_ combos: [HotKeyAction: KeyCombo]) {
+        installHandler()
+        references.forEach { UnregisterEventHotKey($0) }
+        references = []
+        for (action, combo) in combos {
+            var reference: EventHotKeyRef?
+            let id = EventHotKeyID(signature: Self.signature, id: action.rawValue)
+            if RegisterEventHotKey(UInt32(combo.keyCode), combo.carbonModifiers, id, GetApplicationEventTarget(), 0,
+                                   &reference) == noErr, let reference {
+                references.append(reference)
+            }
+        }
+    }
+
+    private func installHandler() {
         guard handler == nil else { return }
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let context = Unmanaged.passUnretained(self).toOpaque()
@@ -48,22 +65,5 @@ final class HotKeys {
             }
             return noErr
         }, 1, &spec, context, &handler)
-
-        let modifiers = UInt32(controlKey | optionKey | cmdKey)
-        for action in HotKeyAction.allCases {
-            var reference: EventHotKeyRef?
-            let id = EventHotKeyID(signature: Self.signature, id: action.rawValue)
-            if RegisterEventHotKey(UInt32(action.keyCode), modifiers, id, GetApplicationEventTarget(), 0,
-                                   &reference) == noErr, let reference {
-                references.append(reference)
-            }
-        }
-    }
-
-    func unregister() {
-        references.forEach { UnregisterEventHotKey($0) }
-        references = []
-        if let handler { RemoveEventHandler(handler) }
-        handler = nil
     }
 }

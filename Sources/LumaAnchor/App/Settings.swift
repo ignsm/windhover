@@ -77,9 +77,10 @@ struct Settings: Codable, Equatable {
     var refreshRate = 0
     var sampling = SamplingMode.bicubic
     var projection = ProjectionMode.perspective
-    var rollCompensation = true
+    var rollCompensation = false
+    var keepInView = true
+    var sharpness = 0.0
     var diagonalFOVDegrees = 52.0
-    var virtualDistanceMetres = 1.5
     var predictionMode = PredictionMode.toPresentation
     var manualPredictionMs = 8.0
     var latePoseSampling = true
@@ -90,9 +91,28 @@ struct Settings: Codable, Equatable {
     var manageMirroring = true
     var voiceEnabled = false
     var voiceLanguage = VoiceLanguage.preferred
+    /// Custom shortcuts by `HotKeyAction.id`; actions without an entry use their default.
+    var shortcuts: [String: KeyCombo] = [:]
 
     static let zoomRange = 0.5...2.0
-    static let zoomStep = 0.05
+    /// Distance at which one desktop point covers one glasses pixel.
+    static let referenceDistance = 2.0
+    static let distanceRange = 1.0...4.0
+    static let distanceStep = 0.05
+
+    /// The monitor has a fixed size and is moved nearer or farther, as in a room:
+    /// its apparent size is the zoom, `referenceDistance / distance`.
+    var distanceMetres: Double {
+        get { Self.referenceDistance / zoom }
+        set {
+            let metres = min(max(newValue, Self.distanceRange.lowerBound), Self.distanceRange.upperBound)
+            zoom = Self.referenceDistance / ((metres / Self.distanceStep).rounded() * Self.distanceStep)
+        }
+    }
+
+    func combo(for action: HotKeyAction) -> KeyCombo {
+        shortcuts[action.id] ?? action.defaultCombo
+    }
 
     var activeStabilization: StabilizationParams {
         stabilizationEnabled ? presetStabilization : .off
@@ -128,7 +148,6 @@ struct Settings: Codable, Equatable {
         projection = value(.projection, d.projection)
         rollCompensation = value(.rollCompensation, d.rollCompensation)
         diagonalFOVDegrees = value(.diagonalFOVDegrees, d.diagonalFOVDegrees)
-        virtualDistanceMetres = value(.virtualDistanceMetres, d.virtualDistanceMetres)
         predictionMode = value(.predictionMode, d.predictionMode)
         manualPredictionMs = value(.manualPredictionMs, d.manualPredictionMs)
         latePoseSampling = value(.latePoseSampling, d.latePoseSampling)
@@ -139,11 +158,14 @@ struct Settings: Codable, Equatable {
         manageMirroring = value(.manageMirroring, d.manageMirroring)
         voiceEnabled = value(.voiceEnabled, d.voiceEnabled)
         voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
+        keepInView = value(.keepInView, d.keepInView)
+        sharpness = min(max(value(.sharpness, d.sharpness), 0), 1)
+        shortcuts = value(.shortcuts, d.shortcuts)
     }
 }
 
 enum SettingsStore {
-    private static let key = "settings.v1"
+    private static let key = "settings.v2"
 
     static func load(from defaults: UserDefaults = .standard) -> Settings {
         guard let data = defaults.data(forKey: key),

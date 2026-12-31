@@ -10,6 +10,8 @@ final class Renderer {
         var sampling = SamplingMode.bicubic
         var hud: MTLTexture?
         var hudOrigin = SIMD2<Float>(24, 24)
+        /// 0 leaves the picture untouched, 1 is the strongest sharpening.
+        var sharpness: Float = 0
     }
 
     private struct Uniforms {
@@ -18,6 +20,7 @@ final class Renderer {
         var samplingMode: Int32 = 1
         var visible: Int32 = 0
         var hudRect = SIMD4<Float>(repeating: 0)
+        var sharpness: Float = 0
     }
 
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
@@ -82,6 +85,7 @@ final class Renderer {
         var uniforms = Uniforms()
         uniforms.mapping = simd_float3x3(frame.mapping.matrix)
         uniforms.samplingMode = Int32(frame.sampling.rawValue)
+        uniforms.sharpness = frame.sharpness
         if let source {
             uniforms.textureSize = SIMD2(Float(source.width), Float(source.height))
             uniforms.visible = frame.mapping.isVisible ? 1 : 0

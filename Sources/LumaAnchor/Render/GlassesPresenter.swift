@@ -122,6 +122,7 @@ final class GlassesPresenter: NSObject, CAMetalDisplayLinkDelegate {
         frame.mapping = result.mapping
         frame.source = source
         frame.sampling = current.settings.sampling
+        frame.sharpness = Float(current.settings.sharpness)
         frame.hud = current.settings.showHUD ? hud?.texture : nil
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
         renderer.encode(frame, into: update.drawable.texture, commandBuffer: commandBuffer)
