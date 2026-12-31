@@ -75,7 +75,7 @@ build/Windhover.app/Contents/MacOS/Windhover --selftest
 ## First run
 
 1. Quit SpaceWalker. Plug in the glasses.
-2. Open Windhover. It has a control window and an eyeglasses icon in the menu bar with the same controls.
+2. Open Windhover. It has a control window with a sidebar of sections, and an eyeglasses icon in the menu bar with Start and Recenter.
 3. Press **Start**. macOS asks for Screen Recording permission once. Allow it, then press **Relaunch** in the control window.
 4. If the glasses mirror the Mac display, Windhover turns mirroring off for as long as it is showing and puts it back on Stop or Quit.
 5. Look straight ahead and press **Recenter**.
@@ -114,13 +114,13 @@ Only Screen Recording is required.
 
 ## Extra screens
 
-**Screens** in the control window adds one or two screens beside the main one. They appear in System Settings → Displays for as long as Windhover is showing, and windows are dragged onto them like onto any monitor. Turn your head to look at a neighbour; Recenter puts the main screen in front of you. Drag the main screen in the small arrangement under **Screens** to put it on the left, in the middle or on the right.
+**Screens** in the Screen section adds one or two screens beside the main one. They appear in System Settings → Displays for as long as Windhover is showing, and windows are dragged onto them like onto any monitor. Turn your head to look at a neighbour; Recenter puts the main screen in front of you. Drag the main screen in the small arrangement under **Screens** to put it on the left, in the middle or on the right.
 
 The extra screens are made through a CoreGraphics interface that Apple does not document. If a macOS update removes it, the Screens control disappears and the app keeps working with one screen. `--selftest` reports whether the interface is present.
 
 ## Stabilisation
 
-The control window has one switch and three strengths: Low, Medium, High. Each mechanism also has its own switch in **Settings → Stabilization** so it can be compared alone.
+The **Steadiness** section has one switch and three strengths: Low, Medium, High. Each mechanism also has its own switch below them so it can be compared alone.
 
 | Mechanism | What it does |
 |---|---|
@@ -136,7 +136,7 @@ The control window has one switch and three strengths: Low, Medium, High. Each m
 
 ## Diagnostics
 
-**Diagnostics…** has a test chart (1 px lines, checkerboards, small text, interface shapes), frame rate and frame times, raw and filtered pose, a gyro noise chart, and the micro-jitter of the monitor centre in pixels before and after stabilisation. The same readings can be shown inside the glasses.
+The **Diagnostics** section has a test chart (1 px lines, checkerboards, small text, interface shapes), frame rate and frame times, raw and filtered pose, a gyro noise chart, and the micro-jitter of the monitor centre in pixels before and after stabilisation. The same readings can be shown inside the glasses.
 
 **Freeze the head pose, keep drawing** separates the two possible causes of shimmer. If it stays with the pose frozen, it comes from resampling or the display. If it goes away, it comes from tracking noise.
 

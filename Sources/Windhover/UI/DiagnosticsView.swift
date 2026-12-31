@@ -4,7 +4,7 @@ struct DiagnosticsView: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        Form {
+        Group {
             Section {
                 Picker("Picture in the glasses", selection: $model.settings.content) {
                     ForEach(ContentSource.allCases) { Text($0.title).tag($0) }
@@ -24,8 +24,6 @@ struct DiagnosticsView: View {
                 Section { Text("Press Start to see live readings.").foregroundStyle(.secondary) }
             }
         }
-        .formStyle(.grouped)
-        .frame(minWidth: 520, idealWidth: 560, minHeight: 560, idealHeight: 780)
     }
 
     @ViewBuilder private var readings: some View {

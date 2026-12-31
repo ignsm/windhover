@@ -22,8 +22,7 @@ struct ScreenArrangement: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .padding(.vertical, 8)
         .animation(.spring(response: 0.3, dampingFraction: 0.82), value: shownIndex)
     }
 
