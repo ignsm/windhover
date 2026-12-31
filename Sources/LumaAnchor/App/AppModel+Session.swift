@@ -29,12 +29,25 @@ extension AppModel {
             guard phase == .starting else { return }
             presenter.show(on: screen, frameRate: settings.refreshRate)
             refreshDisplayInfo()
-            recentre()
             setPhase(.showing)
+            recentreWhenSettled()
         } catch {
             teardownOutput()
             setPhase(.idle)
             lastError = error.localizedDescription
+        }
+    }
+
+    /// A freshly started tracker spends its first moments aligning to gravity, and a
+    /// centre taken then ends up off to one side. Recentres at once and again when the pose has settled.
+    private func recentreWhenSettled() {
+        recentre()
+        Task {
+            for delay in [0.5, 1.0] {
+                try? await Task.sleep(for: .seconds(delay))
+                guard isShowing else { return }
+                recentre()
+            }
         }
     }
 
@@ -73,7 +86,7 @@ extension AppModel {
         Task {
             do {
                 try await openTracker()
-                recentre()
+                recentreWhenSettled()
             } catch {
                 lastError = error.localizedDescription
             }
