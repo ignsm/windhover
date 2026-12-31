@@ -130,7 +130,7 @@ final class GlassesPresenter: NSObject, CAMetalDisplayLinkDelegate {
 
         var frame = Renderer.Frame()
         frame.mapping = result.mapping
-        frame.source = source
+        frame.source = current.blank ? nil : source
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness)
         frame.hud = current.settings.showHUD || isFlashing ? hud?.texture : nil

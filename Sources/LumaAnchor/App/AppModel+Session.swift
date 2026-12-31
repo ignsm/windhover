@@ -28,15 +28,19 @@ extension AppModel {
             try await applyCapture()
             await waitForTrackerToSettle()
             guard phase == .starting else { return }
+            // The first frames are drawn black: tracking and smoothing run, the screen is
+            // centred on where the head really points, and only then does the picture appear.
+            isWarmingUp = true
             recentre()
             presenter.show(on: screen, frameRate: settings.refreshRate)
             refreshDisplayInfo()
+            try? await Task.sleep(for: .milliseconds(600))
+            guard phase == .starting else { return }
+            recentre()
+            try? await Task.sleep(for: .milliseconds(50))
+            isWarmingUp = false
+            pushConfig()
             setPhase(.showing)
-            Task {
-                // Once more when the first frames are out, in case the pose still moved while the screen came up.
-                try? await Task.sleep(for: .milliseconds(400))
-                if isShowing { recentre() }
-            }
         } catch {
             teardownOutput()
             setPhase(.idle)
@@ -84,6 +88,7 @@ extension AppModel {
     }
 
     func teardownOutput() {
+        isWarmingUp = false
         presenter?.hide()
         let capture = capture
         Task { await capture?.stop() }

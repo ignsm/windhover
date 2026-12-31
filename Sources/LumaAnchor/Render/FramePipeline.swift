@@ -8,6 +8,8 @@ struct RenderConfig: Equatable {
     /// Changes when the user asks to recentre.
     var recentreToken = 0
     var displaySize = SIMD2<Double>(1920, 1200)
+    /// Draws black while tracking and smoothing warm up, so the picture first appears in its place.
+    var blank = false
 }
 
 struct FrameTiming {

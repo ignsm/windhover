@@ -37,6 +37,7 @@ final class AppModel {
     var voiceProblem: String?
     var voiceHeard = ""
     @ObservationIgnored var isResumingCapture = false
+    @ObservationIgnored var isWarmingUp = false
 
     @ObservationIgnored let tracker = HeadTracker()
     @ObservationIgnored let trackerQueue = DispatchQueue(label: "lumaanchor.tracker")
@@ -118,6 +119,7 @@ final class AppModel {
         config.settings = settings
         config.freezePose = freezePose
         config.recentreToken = recentreToken
+        config.blank = isWarmingUp
         if let screen = GlassesDisplay.find().flatMap(GlassesDisplay.screen(for:)) {
             config.displaySize = SIMD2(Double(screen.frame.width * screen.backingScaleFactor),
                                        Double(screen.frame.height * screen.backingScaleFactor))
