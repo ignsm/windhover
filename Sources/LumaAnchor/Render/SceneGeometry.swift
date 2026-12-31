@@ -62,14 +62,24 @@ enum SceneGeometry {
              position: head.position)
     }
 
-    /// Leash: the monitor stays fixed while the head turns, until more than half
-    /// of it would leave the display; from there the anchor is dragged along, so
-    /// the monitor never goes out of sight. Within that limit the anchor does not move.
+    /// Share of the monitor that stays in view when the head has turned far away.
+    static let leashVisibleShare = 0.2
+
+    /// Leash: where to draw a monitor whose home is `anchor`. While at least a fifth
+    /// of it is in view it stays at home. When the head turns further it comes along,
+    /// keeping that fifth in view, and it is back at home as soon as the head returns.
     static func leashed(anchor: Pose, head: Pose, layout: SceneLayout) -> Pose {
-        // The monitor's centre may travel to the edge of the display, where half of it is still in view.
-        let limit = layout.displaySize / 2
+        let half = layout.pointSize * layout.zoom / 2
+        let limit = layout.displaySize / 2 + half * (1 - 2 * leashVisibleShare)
         let f = layout.focalLength
         var result = anchor
+        // A monitor to the side of or behind the head cannot be projected: start from a
+        // direction between home and the head that can.
+        let apart = anchor.orientation.angle(to: head.orientation)
+        if apart > radians(60) {
+            let turned = simd_slerp(anchor.orientation, head.orientation, 1 - radians(60) / apart)
+            result = Pose(orientation: simd_quatd(yaw: turned.yaw, pitch: turned.pitch), position: anchor.position)
+        }
         // Yaw and pitch interact off the axes, so a few steps close the remaining gap.
         for _ in 0..<6 {
             guard let centre = projectedCentre(head: head, anchor: result, layout: layout) else {

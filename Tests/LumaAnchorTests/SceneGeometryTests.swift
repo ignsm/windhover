@@ -130,39 +130,46 @@ final class LeashTests: XCTestCase {
         Pose(orientation: simd_quatd(yaw: radians(yaw), pitch: radians(pitch)), position: .zero)
     }
 
-    func testAnchorStaysPutWhileHalfTheMonitorIsInView() {
+    /// Distance from the display centre at which a fifth of the monitor is still in view.
+    private func limit(_ layout: SceneLayout) -> SIMD2<Double> {
+        layout.displaySize / 2 + layout.pointSize * layout.zoom / 2 * 0.6
+    }
+
+    func testMonitorStaysAtHomeWhileEnoughOfItIsInView() {
         for zoom in [0.5, 1.0, 2.0] {
-            let anchor = SceneGeometry.leashed(anchor: .identity, head: head(yaw: -15, pitch: 8), layout: layout(zoom: zoom))
-            XCTAssertEqual(anchor, .identity)
+            let drawn = SceneGeometry.leashed(anchor: .identity, head: head(yaw: -15, pitch: 8), layout: layout(zoom: zoom))
+            XCTAssertEqual(drawn, .identity)
         }
     }
 
-    func testTurningFurtherDragsTheMonitorAlongAtTheEdge() {
+    func testTurningFarKeepsAFifthOfTheMonitorInView() {
         let layout = layout(zoom: 1)
-        var anchor = Pose.identity
-        for step in 1...200 {
-            anchor = SceneGeometry.leashed(anchor: anchor, head: head(yaw: -Double(step) * 0.3), layout: layout)
+        for yaw in [-50.0, -85.0, -120.0, 170.0] {
+            let drawn = SceneGeometry.leashed(anchor: .identity, head: head(yaw: yaw), layout: layout)
+            let centre = SceneGeometry.projectedCentre(head: head(yaw: yaw), anchor: drawn, layout: layout)!
+            XCTAssertEqual(abs(centre.x - 960), limit(layout).x, accuracy: 0.5, "yaw \(yaw)")
+            XCTAssertEqual(centre.y, 600, accuracy: 0.5, "yaw \(yaw)")
         }
-        let centre = SceneGeometry.projectedCentre(head: head(yaw: -60), anchor: anchor, layout: layout)!
-        // The centre rests on a side edge of the 1920 px wide display.
-        XCTAssertEqual(abs(centre.x - 960), 960, accuracy: 0.5)
-        XCTAssertEqual(centre.y, 600, accuracy: 0.5)
-        XCTAssertLessThan(degrees(anchor.orientation.yaw), -30)
     }
 
-    func testLookingUpDragsTheMonitorUp() {
+    func testMonitorComesOutOnTheSideItWasLeftOn() {
         let layout = layout(zoom: 1)
-        var anchor = Pose.identity
-        for step in 1...100 {
-            anchor = SceneGeometry.leashed(anchor: anchor, head: head(yaw: 0, pitch: Double(step) * 0.3), layout: layout)
-        }
-        XCTAssertGreaterThan(degrees(anchor.orientation.pitch), 10)
-        let centre = SceneGeometry.projectedCentre(head: head(yaw: 0, pitch: 30), anchor: anchor, layout: layout)!
-        XCTAssertEqual(abs(centre.y - 600), 600, accuracy: 0.5)
+        let left = SceneGeometry.projectedCentre(head: head(yaw: -70), anchor: .identity, layout: layout)!
+        let drawn = SceneGeometry.leashed(anchor: .identity, head: head(yaw: -120), layout: layout)
+        let centre = SceneGeometry.projectedCentre(head: head(yaw: -120), anchor: drawn, layout: layout)!
+        XCTAssertEqual((centre.x - 960).sign, (left.x - 960).sign)
     }
 
-    func testMonitorBehindTheHeadIsBroughtBackInFront() {
-        let anchor = SceneGeometry.leashed(anchor: .identity, head: head(yaw: 180), layout: layout(zoom: 0.5))
-        XCTAssertEqual(abs(degrees(anchor.orientation.yaw)), 180, accuracy: 1e-6)
+    func testLookingUpKeepsAFifthInView() {
+        let layout = layout(zoom: 1)
+        let drawn = SceneGeometry.leashed(anchor: .identity, head: head(yaw: 0, pitch: 50), layout: layout)
+        let centre = SceneGeometry.projectedCentre(head: head(yaw: 0, pitch: 50), anchor: drawn, layout: layout)!
+        XCTAssertEqual(abs(centre.y - 600), limit(layout).y, accuracy: 0.5)
+    }
+
+    func testLookingBackFindsTheMonitorAtHome() {
+        let layout = layout(zoom: 1)
+        _ = SceneGeometry.leashed(anchor: .identity, head: head(yaw: -120), layout: layout)
+        XCTAssertEqual(SceneGeometry.leashed(anchor: .identity, head: head(yaw: 2), layout: layout), .identity)
     }
 }

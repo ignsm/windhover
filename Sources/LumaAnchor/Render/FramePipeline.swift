@@ -102,10 +102,11 @@ struct FramePipeline {
             recentreToken = config.recentreToken
             snapTarget = nil
         }
-        if settings.keepInView, !result.isFrozen, let current = anchor {
-            anchor = SceneGeometry.leashed(anchor: current, head: pose, layout: layout)
+        // The anchor is the monitor's home and never moves; the leash only changes where it is drawn.
+        var monitor = anchor ?? .identity
+        if settings.keepInView {
+            monitor = SceneGeometry.leashed(anchor: monitor, head: pose, layout: layout)
         }
-        let monitor = anchor ?? .identity
         result.pose = pose
         result.mapping = SceneGeometry.mapping(head: pose, anchor: monitor, layout: layout)
 

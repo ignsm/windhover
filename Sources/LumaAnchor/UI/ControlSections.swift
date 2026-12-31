@@ -35,7 +35,7 @@ struct ScreenSection: View {
                     ChoiceBar(options: [(false, "Stay put"), (true, "Come along")],
                               selection: $model.settings.keepInView)
                     Text(model.settings.keepInView
-                        ? "The screen stays in place until half of it is out of view, then follows."
+                        ? "The screen stays in place until only a fifth of it is in view, then follows. Look back and it is where it was."
                         : "The screen never moves; turn far enough and it is out of view.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
