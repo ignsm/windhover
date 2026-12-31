@@ -70,6 +70,8 @@ enum PredictionMode: String, Codable, CaseIterable, Identifiable {
 
 struct Settings: Codable, Equatable {
     var zoom = 1.0
+    var magnifierOn = false
+    var magnifierZoom = 1.5
     var trackingMode = TrackingMode.threeDoF
     var preset = StabilizationPreset.medium
     var customStabilization = StabilizationParams.medium
@@ -94,21 +96,17 @@ struct Settings: Codable, Equatable {
     /// Custom shortcuts by `HotKeyAction.id`; actions without an entry use their default.
     var shortcuts: [String: KeyCombo] = [:]
 
-    static let zoomRange = 0.5...2.0
-    /// Distance at which one desktop point covers one glasses pixel.
+    /// Size of the monitor; 1.0 shows one desktop point on one glasses pixel.
+    static let zoomRange = 0.25...1.0
+    static let magnifierRange = 1.1...2.0
+    /// Distance at which the monitor has 100% size.
     static let referenceDistance = 2.0
-    static let distanceRange = 1.0...4.0
-    static let distanceStep = 0.05
 
-    /// The monitor has a fixed size and is moved nearer or farther, as in a room:
-    /// its apparent size is the zoom, `referenceDistance / distance`.
-    var distanceMetres: Double {
-        get { Self.referenceDistance / zoom }
-        set {
-            let metres = min(max(newValue, Self.distanceRange.lowerBound), Self.distanceRange.upperBound)
-            zoom = Self.referenceDistance / ((metres / Self.distanceStep).rounded() * Self.distanceStep)
-        }
-    }
+    /// Size actually shown: the magnifier, while on, replaces the normal size.
+    var effectiveZoom: Double { magnifierOn ? magnifierZoom : zoom }
+
+    /// The monitor has a fixed size in the room; a smaller picture means it stands farther away.
+    var distanceMetres: Double { Self.referenceDistance / effectiveZoom }
 
     func combo(for action: HotKeyAction) -> KeyCombo {
         shortcuts[action.id] ?? action.defaultCombo
@@ -159,6 +157,9 @@ struct Settings: Codable, Equatable {
         voiceEnabled = value(.voiceEnabled, d.voiceEnabled)
         voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
         keepInView = value(.keepInView, d.keepInView)
+        magnifierOn = value(.magnifierOn, d.magnifierOn)
+        magnifierZoom = min(max(value(.magnifierZoom, d.magnifierZoom), Self.magnifierRange.lowerBound),
+                            Self.magnifierRange.upperBound)
         sharpness = min(max(value(.sharpness, d.sharpness), 0), 1)
         shortcuts = value(.shortcuts, d.shortcuts)
     }

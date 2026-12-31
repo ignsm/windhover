@@ -144,7 +144,7 @@ extension AppModel {
         switch settings.captureScale {
         // At 100% one point maps to one glasses pixel; any other zoom resamples,
         // and resampling from native pixels keeps more detail.
-        case .auto: native = abs(settings.zoom - 1) > 0.02
+        case .auto: native = abs(settings.effectiveZoom - 1) > 0.02
         case .points: native = false
         case .native: native = true
         }

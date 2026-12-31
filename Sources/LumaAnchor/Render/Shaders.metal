@@ -77,7 +77,7 @@ static float3 sharpen(texture2d<float> source, sampler linearSampler, float3 cen
 // Box filter over the pixel footprint: an n x n grid of bilinear taps.
 static float4 sampleArea(texture2d<float> source, sampler linearSampler, float2 texel, float2 size,
                          float2 ddx, float2 ddy, float shrink) {
-    int n = clamp(int(ceil(shrink - 0.05)), 2, 4);
+    int n = clamp(int(ceil(shrink - 0.05)), 2, 8);
     float4 sum = float4(0);
     for (int j = 0; j < n; j++) {
         for (int i = 0; i < n; i++) {

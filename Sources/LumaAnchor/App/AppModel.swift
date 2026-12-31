@@ -72,9 +72,16 @@ final class AppModel {
         pushConfig()
     }
 
-    /// Positive steps bring the monitor closer, 10 cm each.
+    /// Positive steps enlarge the monitor, 5% each. With the magnifier on they change its strength.
     func zoom(by steps: Int) {
-        settings.distanceMetres -= Double(steps) * 0.1
+        let change = Double(steps) * 0.05
+        if settings.magnifierOn {
+            let range = Settings.magnifierRange
+            settings.magnifierZoom = min(max(settings.magnifierZoom + change, range.lowerBound), range.upperBound)
+        } else {
+            let range = Settings.zoomRange
+            settings.zoom = min(max(settings.zoom + change, range.lowerBound), range.upperBound)
+        }
     }
 
     func resetToDefaults() {
@@ -88,6 +95,7 @@ final class AppModel {
         case .zoomIn: zoom(by: 1)
         case .zoomOut: zoom(by: -1)
         case .toggleStabilization: settings.stabilizationEnabled.toggle()
+        case .toggleMagnifier: settings.magnifierOn.toggle()
         case .emergencyStop: stop()
         }
     }
@@ -133,7 +141,7 @@ final class AppModel {
         guard phase == .showing else { return }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
         if settings.content != old.content || settings.captureScale != old.captureScale
-            || settings.showCursor != old.showCursor || settings.zoom != old.zoom {
+            || settings.showCursor != old.showCursor || settings.effectiveZoom != old.effectiveZoom {
             Task { await syncCapture() }
         }
         if settings.refreshRate != old.refreshRate { Task { await restartOutput() } }

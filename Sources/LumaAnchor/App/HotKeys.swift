@@ -2,17 +2,18 @@ import AppKit
 import Carbon.HIToolbox
 
 enum HotKeyAction: UInt32, CaseIterable, Identifiable {
-    case recentre = 1, zoomIn, zoomOut, toggleStabilization, emergencyStop
+    case recentre = 1, zoomIn, zoomOut, toggleStabilization, emergencyStop, toggleMagnifier
 
     var id: String { String(rawValue) }
 
     var title: String {
         switch self {
         case .recentre: "Recenter"
-        case .zoomIn: "Bring closer"
-        case .zoomOut: "Push back"
+        case .zoomIn: "Larger"
+        case .zoomOut: "Smaller"
         case .toggleStabilization: "Stabilization on or off"
         case .emergencyStop: "Stop showing at once"
+        case .toggleMagnifier: "Magnifier on or off"
         }
     }
 
@@ -24,6 +25,7 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
         case .zoomOut: return KeyCombo(keyCode: kVK_DownArrow, modifiers: modifiers, keyName: "↓")
         case .toggleStabilization: return KeyCombo(keyCode: kVK_ANSI_S, modifiers: modifiers, keyName: "S")
         case .emergencyStop: return KeyCombo(keyCode: kVK_ANSI_Q, modifiers: modifiers, keyName: "Q")
+        case .toggleMagnifier: return KeyCombo(keyCode: kVK_ANSI_M, modifiers: modifiers, keyName: "M")
         }
     }
 }

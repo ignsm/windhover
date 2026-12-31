@@ -93,15 +93,27 @@ final class SceneGeometryTests: XCTestCase {
         XCTAssertEqual(y, y.rounded(), accuracy: 1e-9)
     }
 
+    func testMagnifierReplacesTheNormalSizeWhileOn() {
+        var settings = Settings()
+        settings.zoom = 0.5
+        XCTAssertEqual(settings.effectiveZoom, 0.5)
+        XCTAssertEqual(settings.distanceMetres, 4.0, accuracy: 1e-9)
+        settings.magnifierOn = true
+        XCTAssertEqual(settings.effectiveZoom, 1.5)
+        settings.magnifierOn = false
+        XCTAssertEqual(settings.effectiveZoom, 0.5)
+    }
+
     func testSettingsSurviveARoundTripAndOldFiles() throws {
         var settings = Settings()
-        settings.zoom = 1.35
+        settings.zoom = 0.65
+        settings.magnifierOn = true
         settings.preset = .custom
         settings.customStabilization.lockBreakDegrees = 0.3
         let decoded = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings))
         XCTAssertEqual(decoded, settings)
         let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"zoom": 9, "trackingMode": "sixDoF"}"#.utf8))
-        XCTAssertEqual(old.zoom, 2.0)
+        XCTAssertEqual(old.zoom, 1.0)
         XCTAssertEqual(old.trackingMode, .sixDoF)
         XCTAssertEqual(old.sampling, Settings().sampling)
     }

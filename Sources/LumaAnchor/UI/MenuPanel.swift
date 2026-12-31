@@ -54,28 +54,41 @@ struct MenuPanel: View {
     private var controls: some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
             GridRow {
-                Text("Distance")
+                Text("Size")
                 HStack(spacing: 8) {
-                    Slider(value: $model.settings.distanceMetres, in: Settings.distanceRange)
-                    Text(String(format: "%.2f m", model.settings.distanceMetres))
+                    Slider(value: $model.settings.zoom, in: Settings.zoomRange, step: 0.01)
+                        .disabled(model.settings.magnifierOn)
+                    Text("\(Int((model.settings.zoom * 100).rounded()))%")
                         .monospacedDigit()
-                        .frame(width: 52, alignment: .trailing)
+                        .frame(width: 44, alignment: .trailing)
                 }
             }
             GridRow {
                 Text("")
                 HStack(spacing: 8) {
-                    Text("\(Int((model.settings.zoom * 100).rounded()))% size")
+                    Text(String(format: "like %.2f m away", model.settings.distanceMetres))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("1:1") { model.settings.distanceMetres = Settings.referenceDistance }
-                        .help("2.00 m: one desktop point on one glasses pixel, the sharpest picture")
                     Button("Fit", action: model.fitZoomToView)
                         .disabled(!model.isShowing || model.settings.content != .desktop)
-                        .help("Nearest distance at which the whole desktop is in view")
+                        .help("Largest size at which the whole desktop is in view")
                 }
                 .controlSize(.small)
+            }
+            GridRow {
+                Text("Magnifier")
+                HStack(spacing: 8) {
+                    Toggle("Magnifier", isOn: $model.settings.magnifierOn)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .help(model.settings.combo(for: .toggleMagnifier).label)
+                    Slider(value: $model.settings.magnifierZoom, in: Settings.magnifierRange, step: 0.05)
+                        .disabled(!model.settings.magnifierOn)
+                    Text("\(Int((model.settings.magnifierZoom * 100).rounded()))%")
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                }
             }
             GridRow {
                 Text("Tracking")
