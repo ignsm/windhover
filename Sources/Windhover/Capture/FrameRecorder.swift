@@ -25,12 +25,16 @@ final class FrameRecorder {
         var poolSize = (width: 0, height: 0)
     }
 
+    private static let mostBuffersInFlight = 30
+
     var onResult: ((Result<Saved, Error>) -> Void)?
 
     private let cache: CVMetalTextureCache
     private let folder: URL?
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
-    private let files = DispatchQueue(label: "windhover.capture-files", qos: .utility)
+    private let movies = DispatchQueue(label: "windhover.capture-movies", qos: .userInitiated)
+    private let stills = DispatchQueue(label: "windhover.capture-stills", qos: .utility)
+    private let unsaved = DispatchGroup()
     private let images = CIContext()
 
     init?(device: MTLDevice, folder: URL? = nil) {
@@ -59,18 +63,33 @@ final class FrameRecorder {
     func stopRecording() {
         guard let movie = state.withLock({ state -> MovieFile? in
             defer { state.movie = nil }
+            state.stillRequested = false
             return state.movie
         }) else { return }
-        files.async { [self] in
-            Task {
-                do {
-                    try await movie.finish()
-                    report(.success(.movie(movie.url)))
-                } catch {
-                    report(.failure(error))
-                }
+        close(movie)
+    }
+
+    func waitUntilSaved(seconds: Double) {
+        _ = unsaved.wait(timeout: .now() + seconds)
+    }
+
+    private func close(_ movie: MovieFile) {
+        unsaved.enter()
+        movies.async { [self] in
+            movie.close { [self] error in
+                report(error.map { .failure($0) } ?? .success(.movie(movie.url)))
+                unsaved.leave()
             }
         }
+    }
+
+    private func abandonIfFailed(_ movie: MovieFile) {
+        guard movie.failure != nil, state.withLock({ state -> Bool in
+            guard state.movie === movie else { return false }
+            state.movie = nil
+            return true
+        }) else { return }
+        close(movie)
     }
 
     func target(width: Int, height: Int, now: CFTimeInterval) -> Target? {
@@ -91,7 +110,8 @@ final class FrameRecorder {
         }
         guard let pool = wanted.pool else { return nil }
         var buffer: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+        let limit = [kCVPixelBufferPoolAllocationThresholdKey: Self.mostBuffersInFlight] as CFDictionary
+        CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(nil, pool, limit, &buffer)
         var owner: CVMetalTexture?
         if let buffer {
             CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, Renderer.pixelFormat, width, height, 0,
@@ -106,9 +126,16 @@ final class FrameRecorder {
     }
 
     func finish(_ target: Target) {
-        files.async { [self] in
-            target.movie?.append(target.buffer, at: target.time)
-            guard target.isStill else { return }
+        if let movie = target.movie {
+            movies.async { [self] in
+                movie.append(target.buffer, at: target.time)
+                abandonIfFailed(movie)
+            }
+        }
+        guard target.isStill else { return }
+        unsaved.enter()
+        stills.async { [self] in
+            defer { unsaved.leave() }
             let url = file("png")
             let colours = CGColorSpace(name: CGColorSpace.sRGB)!
             let image = CIImage(cvPixelBuffer: target.buffer, options: [.colorSpace: colours])
@@ -122,7 +149,7 @@ final class FrameRecorder {
     }
 
     private func file(_ fileExtension: String) -> URL {
-        (folder ?? CaptureFolder.url).appendingPathComponent(CaptureFolder.name(at: Date(), fileExtension: fileExtension))
+        CaptureFolder.freeFile(in: folder ?? CaptureFolder.url, fileExtension: fileExtension)
     }
 
     private func report(_ result: Result<Saved, Error>) {

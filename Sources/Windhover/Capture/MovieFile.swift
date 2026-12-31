@@ -9,10 +9,12 @@ final class MovieFile {
     private let input: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
     private var lastTime = CMTime.invalid
+    private var isClosed = false
 
     init(url: URL, width: Int, height: Int) throws {
         self.url = url
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        writer.movieFragmentInterval = CMTime(seconds: 5, preferredTimescale: 600)
         let settings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: width,
@@ -35,22 +37,35 @@ final class MovieFile {
         guard writer.startWriting() else { throw writer.error ?? CaptureFileError.cannotWrite(url) }
     }
 
+    var failure: Error? { writer.status == .failed ? writer.error ?? CaptureFileError.cannotWrite(url) : nil }
+
     func append(_ buffer: CVPixelBuffer, at seconds: CFTimeInterval) {
         let time = CMTime(seconds: seconds, preferredTimescale: 1_000_000)
-        guard writer.status == .writing else { return }
-        if !lastTime.isValid { writer.startSession(atSourceTime: time) }
-        guard !lastTime.isValid || time > lastTime, input.isReadyForMoreMediaData else { return }
-        if adaptor.append(buffer, withPresentationTime: time) { lastTime = time }
+        guard !isClosed, writer.status == .writing else { return }
+        if !lastTime.isValid {
+            writer.startSession(atSourceTime: time)
+        } else if time <= lastTime {
+            return
+        }
+        if input.isReadyForMoreMediaData, adaptor.append(buffer, withPresentationTime: time) {
+            lastTime = time
+        } else if !lastTime.isValid {
+            lastTime = time
+        }
     }
 
-    func finish() async throws {
-        guard lastTime.isValid else {
+    func close(then report: @escaping (Error?) -> Void) {
+        guard !isClosed else { return }
+        isClosed = true
+        guard writer.status == .writing, lastTime.isValid else {
+            let reason = failure ?? CaptureFileError.nothingRecorded
             writer.cancelWriting()
-            throw CaptureFileError.nothingRecorded
+            return report(reason)
         }
         input.markAsFinished()
-        await writer.finishWriting()
-        if writer.status != .completed { throw writer.error ?? CaptureFileError.cannotWrite(url) }
+        writer.finishWriting { [self] in
+            report(writer.status == .completed ? nil : writer.error ?? CaptureFileError.cannotWrite(url))
+        }
     }
 }
 

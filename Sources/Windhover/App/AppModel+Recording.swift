@@ -7,11 +7,12 @@ extension AppModel {
     }
 
     func toggleRecording() {
-        guard let presenter, let recorder = activeRecorder else { return }
-        if recorder.isRecording {
-            recorder.stopRecording()
-            return
-        }
+        setRecording(!(presenter?.recorder?.isRecording ?? false))
+    }
+
+    func setRecording(_ on: Bool) {
+        guard let presenter, let recorder = activeRecorder, recorder.isRecording != on else { return }
+        guard on else { return recorder.stopRecording() }
         do {
             let size = presenter.pixelSize
             try recorder.startRecording(width: size.width, height: size.height)
@@ -31,12 +32,9 @@ extension AppModel {
     private func captureFinished(_ result: Result<FrameRecorder.Saved, Error>) {
         switch result {
         case .success(.still): presenter?.flash("Screenshot saved")
-        case .success(.movie):
-            isRecording = false
-            presenter?.flash("Video saved")
-        case .failure(let error):
-            isRecording = presenter?.recorder?.isRecording ?? false
-            presenter?.flash(error.localizedDescription)
+        case .success(.movie): presenter?.flash("Video saved")
+        case .failure(let error): presenter?.flash(error.localizedDescription)
         }
+        isRecording = presenter?.recorder?.isRecording ?? false
     }
 }

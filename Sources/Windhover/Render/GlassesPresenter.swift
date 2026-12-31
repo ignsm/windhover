@@ -130,16 +130,22 @@ final class GlassesPresenter {
         frame.backdropOpacity = Float(result.turnedAway)
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
         let target = update.drawable.texture
-        if let copy = recorder?.target(width: target.width, height: target.height, now: start) {
-            renderer.encode(frame, into: copy.texture, commandBuffer: commandBuffer)
-            commandBuffer.addCompletedHandler { [recorder] _ in recorder?.finish(copy) }
-        }
+        let clean = frame
         let showsHUD = current.settings.showHUD || isFlashing
         frame.hud = showsHUD ? hud?.texture : (recorder?.isRecording == true ? recordingMark : nil)
         renderer.encode(frame, into: target, commandBuffer: commandBuffer)
         commandBuffer.addCompletedHandler { _ in _ = (captured, room) }
         commandBuffer.present(update.drawable)
         commandBuffer.commit()
+        if let copy = recorder?.target(width: target.width, height: target.height, now: start),
+           let extra = renderer.commandQueue.makeCommandBuffer() {
+            renderer.encode(clean, into: copy.texture, commandBuffer: extra)
+            extra.addCompletedHandler { [recorder] _ in
+                _ = (captured, room)
+                recorder?.finish(copy)
+            }
+            extra.commit()
+        }
 
         loop.meter.add(frameStart: start, frameEnd: CACurrentMediaTime())
         if let rates = loop.meter.takeReading(now: start) {

@@ -115,6 +115,8 @@ final class AppModel {
         case .talk: beginTalk()
         case .screenshot: takeScreenshot()
         case .toggleRecording: toggleRecording()
+        case .startRecording: setRecording(true)
+        case .stopRecording: setRecording(false)
         case .stop: if phase != .idle { stop() }
         case .start: if phase == .idle { Task { await start() } }
         }
@@ -151,5 +153,6 @@ final class AppModel {
         let closed = DispatchSemaphore(value: 0)
         trackerQueue.async { closed.signal() }
         _ = closed.wait(timeout: .now() + 2)
+        presenter?.recorder?.waitUntilSaved(seconds: 4)
     }
 }

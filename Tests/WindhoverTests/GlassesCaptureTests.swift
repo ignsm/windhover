@@ -14,11 +14,35 @@ final class GlassesCaptureTests: XCTestCase {
     func testSpokenCaptureCommands() {
         var english = VoiceCommandParser(language: .english)
         XCTAssertEqual(english.consume("glasses screenshot"), [.screenshot])
-        XCTAssertEqual(english.consume("glasses screenshot glasses stop recording"), [.toggleRecording])
-        var plain = VoiceCommandParser(language: .english)
-        XCTAssertEqual(plain.consume("glasses stop"), [.stop])
+        XCTAssertEqual(english.consume("glasses screenshot glasses record"), [.toggleRecording])
         var russian = VoiceCommandParser(language: .russian)
         XCTAssertEqual(russian.consume("очки скриншот очки запись"), [.screenshot, .toggleRecording])
+        var stopping = VoiceCommandParser(language: .russian)
+        XCTAssertEqual(stopping.consume("очки останови запись"), [.stopRecording])
+        var starting = VoiceCommandParser(language: .english)
+        XCTAssertEqual(starting.consume("glasses start the recording"), [.startRecording])
+    }
+
+    func testStopWaitsForTheRestOfThePhraseWhileSpeechIsStillComing() {
+        var parser = VoiceCommandParser(language: .english)
+        XCTAssertEqual(parser.consume("glasses stop", settled: false), [])
+        XCTAssertTrue(parser.isHolding)
+        XCTAssertEqual(parser.consume("glasses stop recording", settled: false), [.stopRecording])
+        XCTAssertFalse(parser.isHolding)
+        var plain = VoiceCommandParser(language: .english)
+        XCTAssertEqual(plain.consume("glasses stop", settled: false), [])
+        XCTAssertEqual(plain.consume("glasses stop"), [.stop])
+        var other = VoiceCommandParser(language: .english)
+        XCTAssertEqual(other.consume("glasses closer", settled: false), [.zoomIn])
+    }
+
+    func testSecondFileInTheSameSecondGetsItsOwnName() throws {
+        let date = Date(timeIntervalSince1970: 0)
+        let first = CaptureFolder.freeFile(in: folder, fileExtension: "png", at: date)
+        try Data([1]).write(to: first)
+        let second = CaptureFolder.freeFile(in: folder, fileExtension: "png", at: date)
+        XCTAssertNotEqual(first, second)
+        XCTAssertTrue(second.lastPathComponent.hasSuffix(" 2.png"))
     }
 
     func testFileNameCarriesTheTime() {
@@ -68,17 +92,26 @@ final class GlassesCaptureTests: XCTestCase {
         try recorder.startRecording(width: 640, height: 400)
         XCTAssertTrue(recorder.isRecording)
         var written = 0
-        for tick in 0..<120 {
+        for tick in 0..<48 {
+            Thread.sleep(forTimeInterval: 1.0 / 120)
             guard let target = recorder.target(width: 640, height: 400, now: 10 + Double(tick) / 120) else { continue }
             recorder.finish(target)
             written += 1
         }
-        XCTAssertEqual(written, 60)
+        XCTAssertEqual(written, 24)
         recorder.stopRecording()
+        recorder.waitUntilSaved(seconds: 10)
         XCTAssertFalse(recorder.isRecording)
         wait(for: [saved], timeout: 10)
-        let size = try XCTUnwrap(url).resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        XCTAssertGreaterThan(size, 1000)
+        let file = try XCTUnwrap(url)
+        XCTAssertGreaterThan(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0, 1000)
+        let length = expectation(description: "length")
+        Task {
+            let seconds = try await AVURLAsset(url: file).load(.duration).seconds
+            XCTAssertEqual(seconds, 0.4, accuracy: 0.05)
+            length.fulfill()
+        }
+        wait(for: [length], timeout: 5)
     }
 
     func testStoppingWithoutFramesReportsThatNothingWasRecorded() throws {
