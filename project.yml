@@ -22,6 +22,8 @@ targets:
           copyFiles:
             destination: resources
       - Sources/Bridge
+      - path: Resources/AppIcon.icns
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.windhover.Windhover
