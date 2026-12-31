@@ -29,6 +29,8 @@ final class AppModel {
     var lastError: String? {
         didSet { if let lastError { NSLog("LumaAnchor error: %@", lastError) } }
     }
+    /// Set when Start failed because macOS has not let the app record the screen.
+    var needsScreenPermission = false
     var calibration = CalibrationState.idle
     var voiceProblem: String?
 
@@ -72,10 +74,11 @@ final class AppModel {
         pushConfig()
     }
 
-    /// Positive steps enlarge the monitor, 5% each. With the magnifier on they change its strength.
+    /// Positive steps enlarge the monitor, 5% each. With the close-up on they change its size, 25% each.
     func zoom(by steps: Int) {
         let change = Double(steps) * 0.05
         if settings.magnifierOn {
+            let change = Double(steps.signum()) * 0.25
             let range = Settings.magnifierRange
             settings.magnifierZoom = min(max(settings.magnifierZoom + change, range.lowerBound), range.upperBound)
         } else {
@@ -98,6 +101,7 @@ final class AppModel {
         case .toggleMagnifier: settings.magnifierOn.toggle()
         case .emergencyStop: stop()
         }
+        presenter?.flash(confirmation(for: action))
     }
 
     func pushConfig() {

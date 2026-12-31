@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Compact control panel shown from the menu bar icon.
+/// Control panel, shown in the main window and from the menu bar icon.
 struct MenuPanel: View {
     @Bindable var model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @State private var confirmsReset = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 20) {
             header
             HStack(spacing: 8) {
                 Button(action: model.toggleOutput) {
@@ -21,6 +22,16 @@ struct MenuPanel: View {
             }
             .controlSize(.large)
 
+            if model.phase == .idle, model.glassesConnected, !model.needsScreenPermission {
+                Text("Start turns mirroring off and puts the glasses to the right of the Mac display. "
+                    + "Stop puts everything back.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if model.needsScreenPermission {
+                permissionNotice
+            }
             if let error = model.lastError {
                 Text(error)
                     .font(.callout)
@@ -28,12 +39,14 @@ struct MenuPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            controls
+            ScreenSection(model: model)
+            Divider()
+            MotionSection(model: model)
             Divider()
             footer
         }
-        .padding(16)
-        .frame(width: 340)
+        .padding(24)
+        .frame(width: 420)
     }
 
     private var header: some View {
@@ -51,98 +64,36 @@ struct MenuPanel: View {
         }
     }
 
-    private var controls: some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
-            GridRow {
-                Text("Size")
-                HStack(spacing: 8) {
-                    Slider(value: $model.settings.zoom, in: Settings.zoomRange, step: 0.01)
-                        .disabled(model.settings.magnifierOn)
-                    Text("\(Int((model.settings.zoom * 100).rounded()))%")
-                        .monospacedDigit()
-                        .frame(width: 44, alignment: .trailing)
+    private var permissionNotice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("LumaAnchor needs the Screen Recording permission to show the desktop. Allow it in System "
+                + "Settings, then relaunch: macOS applies the permission only to a newly started app.")
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("Open System Settings") {
+                    let link = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+                    if let url = URL(string: link) { NSWorkspace.shared.open(url) }
                 }
-            }
-            GridRow {
-                Text("")
-                HStack(spacing: 8) {
-                    Text(String(format: "like %.2f m away", model.settings.distanceMetres))
-                        .font(.callout.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Fit", action: model.fitZoomToView)
-                        .disabled(!model.isShowing || model.settings.content != .desktop)
-                        .help("Largest size at which the whole desktop is in view")
-                }
-                .controlSize(.small)
-            }
-            GridRow {
-                Text("Magnifier")
-                HStack(spacing: 8) {
-                    Toggle("Magnifier", isOn: $model.settings.magnifierOn)
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .help(model.settings.combo(for: .toggleMagnifier).label)
-                    Slider(value: $model.settings.magnifierZoom, in: Settings.magnifierRange, step: 0.05)
-                        .disabled(!model.settings.magnifierOn)
-                    Text("\(Int((model.settings.magnifierZoom * 100).rounded()))%")
-                        .monospacedDigit()
-                        .frame(width: 44, alignment: .trailing)
-                }
-            }
-            GridRow {
-                Text("Tracking")
-                Picker("Tracking", selection: $model.settings.trackingMode) {
-                    ForEach(TrackingMode.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            }
-            GridRow {
-                Text("Stabilization")
-                HStack(spacing: 8) {
-                    Picker("Stabilization", selection: $model.settings.preset) {
-                        ForEach(StabilizationPreset.allCases) { Text($0.title).tag($0) }
-                    }
-                    Toggle("On", isOn: $model.settings.stabilizationEnabled)
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .help(model.settings.combo(for: .toggleStabilization).label)
-                }
-            }
-            GridRow {
-                Text("Refresh rate")
-                Picker("Refresh rate", selection: $model.settings.refreshRate) {
-                    Text("Highest").tag(0)
-                    ForEach(model.refreshRates, id: \.self) { Text("\($0) Hz").tag($0) }
-                }
-            }
-            GridRow {
-                Text("Follow")
-                Toggle("Keep the monitor in view when I turn away", isOn: $model.settings.keepInView)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .help("The monitor stays fixed until a head turn would cut it off, then moves along at the edge")
-            }
-            GridRow {
-                Text("Show")
-                Picker("Show", selection: $model.settings.content) {
-                    ForEach(ContentSource.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                Button("Relaunch", action: model.relaunch)
             }
         }
-        .labelsHidden()
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Button("Advanced Settings…") { open("advanced") }
                 Button("Diagnostics…") { open("diagnostics") }
+                Spacer()
             }
             HStack(spacing: 8) {
-                Button("Reset to Defaults", action: model.resetToDefaults)
+                Button("Reset to Defaults…") { confirmsReset = true }
+                    .confirmationDialog("Reset all settings?", isPresented: $confirmsReset) {
+                        Button("Reset", role: .destructive, action: model.resetToDefaults)
+                    } message: {
+                        Text("Size, stabilization tuning and shortcuts go back to their defaults.")
+                    }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
@@ -160,10 +111,14 @@ struct MenuPanel: View {
 
     private var statusText: String {
         switch model.phase {
-        case .waitingForGlasses: return "Glasses unplugged. Output resumes when they return."
-        case .showing where !model.trackerInfo.firmware.isEmpty && model.settings.trackingMode != .off:
-            return "Luma Ultra · firmware \(model.trackerInfo.firmware)"
-        default: return model.glassesConnected ? "Luma Ultra connected" : "Glasses not connected"
+        case .waitingForGlasses: return "Glasses unplugged. The picture comes back when they return."
+        case .starting: return "Starting…"
+        case .showing:
+            if model.settings.trackingMode == .sixDoF, !model.diagnostics.trackerStable {
+                return "Showing · still learning the room"
+            }
+            return model.settings.stabilizationEnabled ? "Showing" : "Showing · stabilization off"
+        case .idle: return model.glassesConnected ? "Luma Ultra connected" : "Glasses not connected"
         }
     }
 

@@ -6,6 +6,13 @@ extension AppModel {
     func start() async {
         guard phase == .idle || phase == .waitingForGlasses else { return }
         lastError = nil
+        needsScreenPermission = false
+        if settings.content == .desktop, !CGPreflightScreenCaptureAccess() {
+            // Asked before the displays are rearranged, so a refusal leaves them untouched.
+            CGRequestScreenCaptureAccess()
+            needsScreenPermission = true
+            return
+        }
         setPhase(.starting)
         do {
             guard glassesConnected, let glasses = GlassesDisplay.find() else { throw DisplayError.glassesDisplayMissing }

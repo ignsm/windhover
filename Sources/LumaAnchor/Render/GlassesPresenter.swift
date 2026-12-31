@@ -15,6 +15,7 @@ final class GlassesPresenter: NSObject, CAMetalDisplayLinkDelegate {
     private let config = OSAllocatedUnfairLock(initialState: RenderConfig())
     private let published = OSAllocatedUnfairLock(initialState: DiagnosticsSnapshot())
     private let running = OSAllocatedUnfairLock(initialState: false)
+    private let flashEnd = OSAllocatedUnfairLock(initialState: CFTimeInterval(0))
 
     private var window: NSWindow?
     private var metalLayer: CAMetalLayer?
@@ -40,8 +41,17 @@ final class GlassesPresenter: NSObject, CAMetalDisplayLinkDelegate {
     }
 
     func updateHUD(lines: [String]) {
+        guard !isFlashing else { return }
         hud?.draw(lines: lines)
     }
+
+    /// Shows a short message inside the glasses for about a second.
+    func flash(_ message: String) {
+        hud?.draw(message: message)
+        flashEnd.withLock { $0 = CACurrentMediaTime() + 1.2 }
+    }
+
+    private var isFlashing: Bool { flashEnd.withLock { $0 } > CACurrentMediaTime() }
 
     /// Opens the output window on `screen`. `frameRate` 0 follows the display.
     func show(on screen: NSScreen, frameRate: Int) {
@@ -123,7 +133,7 @@ final class GlassesPresenter: NSObject, CAMetalDisplayLinkDelegate {
         frame.source = source
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness)
-        frame.hud = current.settings.showHUD ? hud?.texture : nil
+        frame.hud = current.settings.showHUD || isFlashing ? hud?.texture : nil
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
         renderer.encode(frame, into: update.drawable.texture, commandBuffer: commandBuffer)
         commandBuffer.addCompletedHandler { _ in _ = captured }

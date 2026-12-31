@@ -13,7 +13,7 @@ enum HotKeyAction: UInt32, CaseIterable, Identifiable {
         case .zoomOut: "Smaller"
         case .toggleStabilization: "Stabilization on or off"
         case .emergencyStop: "Stop showing at once"
-        case .toggleMagnifier: "Magnifier on or off"
+        case .toggleMagnifier: "Close-up on or off"
         }
     }
 

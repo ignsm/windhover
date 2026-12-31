@@ -15,9 +15,6 @@ struct AdvancedSettingsView: View {
                 Picker("Projection", selection: $model.settings.projection) {
                     ForEach(ProjectionMode.allCases) { Text($0.title).tag($0) }
                 }
-                SliderRow(title: "Sharpening", value: $model.settings.sharpness, range: 0...1, step: 0.05,
-                          format: "%.2f", note: "0 leaves the picture untouched. Higher values make text edges crisper.")
-                Toggle("Keep the monitor in view when the head turns away", isOn: $model.settings.keepInView)
                 Toggle("Stay level with the room when the head tilts", isOn: $model.settings.rollCompensation)
             } header: {
                 Text("Picture")

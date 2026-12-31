@@ -6,7 +6,7 @@ struct DiagnosticsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Show in the glasses", selection: $model.settings.content) {
+                Picker("Picture in the glasses", selection: $model.settings.content) {
                     ForEach(ContentSource.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -15,7 +15,7 @@ struct DiagnosticsView: View {
             } header: {
                 Text("Test mode")
             } footer: {
-                Text("With the pose frozen the picture no longer depends on tracking. If the shimmer stays, it comes from resampling or the display; if it goes away, it comes from tracking noise.")
+                Text("The test chart has 1-pixel lines, small text and a checkerboard for judging sharpness and shimmer. With the pose frozen the picture no longer depends on tracking. If the shimmer stays, it comes from resampling or the display; if it goes away, it comes from tracking noise.")
             }
 
             if model.isShowing {

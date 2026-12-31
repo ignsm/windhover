@@ -25,4 +25,12 @@ final class HUDOverlay {
         }
         canvas.upload(to: texture)
     }
+
+    /// Draws one short message in large type, for a brief confirmation.
+    func draw(message: String) {
+        canvas.clear()
+        canvas.fill(CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height), NSColor(white: 0, alpha: 0.72))
+        canvas.text(message, at: CGPoint(x: 24, y: 30), font: .systemFont(ofSize: 28, weight: .medium))
+        canvas.upload(to: texture)
+    }
 }

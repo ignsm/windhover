@@ -53,7 +53,7 @@ enum CaptureScale: String, Codable, CaseIterable, Identifiable {
 enum ContentSource: String, Codable, CaseIterable, Identifiable {
     case desktop, testPattern
     var id: String { rawValue }
-    var title: String { self == .desktop ? "Desktop" : "Test pattern" }
+    var title: String { self == .desktop ? "Desktop" : "Test chart" }
 }
 
 enum PredictionMode: String, Codable, CaseIterable, Identifiable {
@@ -98,7 +98,8 @@ struct Settings: Codable, Equatable {
 
     /// Size of the monitor; 1.0 shows one desktop point on one glasses pixel.
     static let zoomRange = 0.25...1.0
-    static let magnifierRange = 1.1...2.0
+    static let magnifierSteps = [1.25, 1.5, 1.75, 2.0]
+    static let magnifierRange = 1.25...2.0
     /// Distance at which the monitor has 100% size.
     static let referenceDistance = 2.0
 
@@ -158,8 +159,8 @@ struct Settings: Codable, Equatable {
         voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
         keepInView = value(.keepInView, d.keepInView)
         magnifierOn = value(.magnifierOn, d.magnifierOn)
-        magnifierZoom = min(max(value(.magnifierZoom, d.magnifierZoom), Self.magnifierRange.lowerBound),
-                            Self.magnifierRange.upperBound)
+        let stored = value(.magnifierZoom, d.magnifierZoom)
+        magnifierZoom = Self.magnifierSteps.min { abs($0 - stored) < abs($1 - stored) } ?? d.magnifierZoom
         sharpness = min(max(value(.sharpness, d.sharpness), 0), 1)
         shortcuts = value(.shortcuts, d.shortcuts)
     }
