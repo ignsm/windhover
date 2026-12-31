@@ -55,7 +55,10 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     @MainActor
     func restart() async throws {
         try await serially {
-            guard let options = self.options else { return }
+            guard let options = self.options, let stalled = self.stream else { return }
+            self.forgetStream()
+            self.state.withLockUnchecked { $0.source = nil }
+            Task { try? await stalled.stopCapture() }
             try await self.startNow(options)
         }
     }

@@ -29,15 +29,47 @@ final class KeysAndTiltTests: XCTestCase {
 
     func testCaptureIsStalledOnlyWhenAMovingPointerBringsNoFrames() {
         var watch = PointerWatch()
-        XCTAssertNil(watch.movingSince(pointer: CGPoint(x: 1, y: 1), now: 10))
-        let since = watch.movingSince(pointer: CGPoint(x: 2, y: 1), now: 10.2)
-        XCTAssertEqual(since, 10.2)
-        XCTAssertEqual(watch.movingSince(pointer: CGPoint(x: 3, y: 1), now: 11.4), 10.2)
+        XCTAssertNil(watch.movingSince(pointer: CGPoint(x: 1, y: 1), on: 7, now: 10))
+        XCTAssertEqual(watch.movingSince(pointer: CGPoint(x: 2, y: 1), on: 7, now: 10.2), 10.2)
+        XCTAssertEqual(watch.movingSince(pointer: CGPoint(x: 3, y: 1), on: 7, now: 11.4), 10.2)
         XCTAssertFalse(watch.isStalled(lastFrame: 3, movingSince: 10.2, now: 10.9))
         XCTAssertFalse(watch.isStalled(lastFrame: 11.3, movingSince: 10.2, now: 11.4))
         XCTAssertTrue(watch.isStalled(lastFrame: 3, movingSince: 10.2, now: 11.4))
         watch.restarted(at: 11.4)
         XCTAssertFalse(watch.isStalled(lastFrame: 3, movingSince: 12, now: 14))
-        XCTAssertNil(watch.movingSince(pointer: CGPoint(x: 3, y: 1), now: 20))
+        XCTAssertNil(watch.movingSince(pointer: CGPoint(x: 3, y: 1), on: 7, now: 20))
+    }
+
+    func testCrossingToAnotherDisplayStartsTheCountAgain() {
+        var watch = PointerWatch()
+        _ = watch.movingSince(pointer: CGPoint(x: 1, y: 1), on: 7, now: 10)
+        XCTAssertEqual(watch.movingSince(pointer: CGPoint(x: 2, y: 1), on: 7, now: 10.2), 10.2)
+        XCTAssertNil(watch.movingSince(pointer: CGPoint(x: 3, y: 1), on: 8, now: 11.6))
+        XCTAssertEqual(watch.movingSince(pointer: CGPoint(x: 4, y: 1), on: 8, now: 11.8), 11.8)
+    }
+
+    func testRestartsThatBringNoFramesStopAfterAFewAttempts() {
+        var watch = PointerWatch()
+        var now = 100.0
+        for _ in 0..<PointerWatch.attempts {
+            XCTAssertTrue(watch.isStalled(lastFrame: 3, movingSince: now - 2, now: now))
+            watch.restarted(at: now)
+            now += 10
+        }
+        XCTAssertFalse(watch.isStalled(lastFrame: 3, movingSince: now - 2, now: now))
+        XCTAssertFalse(watch.isStalled(lastFrame: now - 1, movingSince: now - 2, now: now))
+        XCTAssertTrue(watch.isStalled(lastFrame: now - 1, movingSince: now + 8, now: now + 10))
+    }
+
+    func testForgettingMovementKeepsThePauseAfterARestart() {
+        var watch = PointerWatch()
+        watch.restarted(at: 50)
+        watch.forgetMovement()
+        XCTAssertFalse(watch.isStalled(lastFrame: 3, movingSince: 51, now: 53))
+    }
+
+    func testRepeatFlagOfAMediaKeyIsRead() {
+        XCTAssertEqual(MediaKeys.key(data1: 7 << 16 | 0xA01)?.isRepeat, true)
+        XCTAssertEqual(MediaKeys.key(data1: 7 << 16 | 0xA00)?.isRepeat, false)
     }
 }

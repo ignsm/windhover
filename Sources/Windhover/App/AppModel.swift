@@ -51,6 +51,7 @@ final class AppModel {
     @ObservationIgnored var talkEnd: Task<Void, Never>?
     @ObservationIgnored var pointerWatch = PointerWatch()
     @ObservationIgnored var volumeBeforeMute: Int?
+    @ObservationIgnored var isAdjustingLevel = false
     @ObservationIgnored let mediaKeys = MediaKeys()
     @ObservationIgnored private let monitor = GlassesMonitor()
     @ObservationIgnored private let hotKeys = HotKeys()

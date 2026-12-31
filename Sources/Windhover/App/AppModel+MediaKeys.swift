@@ -6,16 +6,18 @@ extension AppModel {
             mediaKeys.remove()
             return
         }
-        mediaKeys.onPress = { [weak self] key in
-            MainActor.assumeIsolated { self?.pressed(key) ?? false }
+        mediaKeys.onPress = { [weak self] key, isRepeat in
+            MainActor.assumeIsolated { self?.pressed(key, isRepeat: isRepeat) ?? false }
         }
         mediaKeys.install()
     }
 
-    private func pressed(_ key: MediaKeys.Key) -> Bool {
+    private func pressed(_ key: MediaKeys.Key, isRepeat: Bool) -> Bool {
         guard isShowing, tracker.isOpen else { return false }
         let level: GlassesLevel = key == .brightnessUp || key == .brightnessDown ? .brightness : .volume
         if level == .volume, !AudioRoute.playsThroughGlasses { return false }
+        guard !isAdjustingLevel, !(key == .mute && isRepeat) else { return true }
+        isAdjustingLevel = true
         let tracker = tracker
         let unmuted = volumeBeforeMute
         trackerQueue.async {
@@ -29,6 +31,7 @@ extension AppModel {
                 }
             }
             Task { @MainActor in
+                self.isAdjustingLevel = false
                 if key == .mute, before > 0 { self.volumeBeforeMute = before }
                 self.announce(level, result)
             }

@@ -54,15 +54,15 @@ extension AppModel {
 
     func restartCaptureIfStalled() {
         guard settings.content == .desktop, settings.capturePlan.showCursor, !isResumingCapture,
-              let pointer = CGEvent(source: nil)?.location else {
-            pointerWatch = PointerWatch()
+              let pointer = CGEvent(source: nil)?.location,
+              let watched = ([capture].compactMap { $0 } + extraCaptures).first(where: { capture in
+                  capture.isRunning && capture.options.map { CGDisplayBounds($0.displayID).contains(pointer) } == true
+              }), let display = watched.options?.displayID else {
+            pointerWatch.forgetMovement()
             return
         }
         let now = CACurrentMediaTime()
-        guard let movingSince = pointerWatch.movingSince(pointer: pointer, now: now),
-              let watched = ([capture].compactMap { $0 } + extraCaptures).first(where: { capture in
-                  capture.isRunning && capture.options.map { CGDisplayBounds($0.displayID).contains(pointer) } == true
-              }),
+        guard let movingSince = pointerWatch.movingSince(pointer: pointer, on: display, now: now),
               pointerWatch.isStalled(lastFrame: watched.lastFrameTime, movingSince: movingSince, now: now) else {
             return
         }

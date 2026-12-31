@@ -83,15 +83,14 @@ final class HeadTracker: @unchecked Sendable {
     }
 
     func adjust(_ level: GlassesLevel, _ change: (Int, Int) -> Int) -> (value: Int, maximum: Int)? {
-        handle.withLockUnchecked { pointer -> (value: Int, maximum: Int)? in
-            guard let pointer else { return nil }
-            let maximum = Int(wh_level_max(pointer, level.rawValue))
-            let current = Int(wh_level(pointer, level.rawValue))
-            guard maximum > 0, current >= 0 else { return nil }
-            let wanted = min(max(change(current, maximum), 0), maximum)
-            if wanted != current, wh_set_level(pointer, level.rawValue, Int32(wanted)) != 0 { return nil }
-            return (wanted, maximum)
-        }
+        guard let pointer = handle.withLockUnchecked({ $0 }) else { return nil }
+        let maximum = Int(wh_level_max(pointer, level.rawValue))
+        guard maximum > 0 else { return nil }
+        let current = Int(wh_level(pointer, level.rawValue))
+        guard current >= 0 else { return nil }
+        let wanted = min(max(change(current, maximum), 0), maximum)
+        if wanted != current, wh_set_level(pointer, level.rawValue, Int32(wanted)) != 0 { return nil }
+        return (wanted, maximum)
     }
 
     func imuState() -> WHImuState {

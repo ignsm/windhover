@@ -1,17 +1,18 @@
 import AppKit
 
 final class MediaKeys {
-    enum Key: Equatable {
+    enum Key: Hashable {
         case volumeUp, volumeDown, mute, brightnessUp, brightnessDown
     }
 
-    var onPress: ((Key) -> Bool)?
+    var onPress: ((Key, Bool) -> Bool)?
+    private var held: Set<Key> = []
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
 
     var isInstalled: Bool { tap != nil }
 
-    static func key(data1: Int) -> (key: Key, isDown: Bool)? {
+    static func key(data1: Int) -> (key: Key, isDown: Bool, isRepeat: Bool)? {
         let state = (data1 & 0xFF00) >> 8
         guard state == 0xA || state == 0xB else { return nil }
         let key: Key? = switch (data1 & 0xFFFF_0000) >> 16 {
@@ -22,7 +23,7 @@ final class MediaKeys {
         case 7: .mute
         default: nil
         }
-        return key.map { ($0, state == 0xA) }
+        return key.map { ($0, state == 0xA, data1 & 1 == 1) }
     }
 
     @discardableResult
@@ -51,6 +52,7 @@ final class MediaKeys {
         CFMachPortInvalidate(tap)
         self.tap = nil
         source = nil
+        held = []
     }
 
     private func handle(type: CGEventType, event: CGEvent) -> Bool {
@@ -60,9 +62,9 @@ final class MediaKeys {
         }
         guard type.rawValue == 14, let nsEvent = NSEvent(cgEvent: event), nsEvent.subtype.rawValue == 8,
               let pressed = Self.key(data1: nsEvent.data1) else { return false }
-        if pressed.isDown { handledLastPress = onPress?(pressed.key) ?? false }
-        return handledLastPress
+        guard pressed.isDown else { return held.remove(pressed.key) != nil }
+        let handled = onPress?(pressed.key, pressed.isRepeat) ?? false
+        if handled { held.insert(pressed.key) } else { held.remove(pressed.key) }
+        return handled
     }
-
-    private var handledLastPress = false
 }
