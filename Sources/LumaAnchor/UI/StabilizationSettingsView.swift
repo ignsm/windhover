@@ -7,17 +7,14 @@ struct StabilizationSettingsView: View {
 
     var body: some View {
         Section {
-            Picker("Preset", selection: $model.settings.preset) {
-                ForEach(StabilizationPreset.allCases) { Text($0.title).tag($0) }
+            Picker("Strength", selection: $model.settings.preset) {
+                ForEach(StabilizationPreset.strengths) { Text($0.title).tag($0) }
             }
-            Toggle("Stabilization on", isOn: $model.settings.stabilizationEnabled)
-        } header: {
-            Text("Stabilization")
         } footer: {
-            Text("Each mechanism below can be switched off alone to compare. Changing a value moves the preset to Custom.")
+            Text("Each mechanism below can be switched off alone to compare. Changing a value moves the strength to “Tuned to me”.")
         }
 
-        Section("Adaptive smoothing (One Euro, quaternion)") {
+        Section("Smoothing") {
             Toggle("Smooth the orientation", isOn: param(\.oneEuroEnabled))
             SliderRow(title: "Cut-off at rest", value: param(\.minCutoffHz), range: 0.3...10, format: "%.1f",
                       unit: "Hz", note: "Lower is steadier but reacts later when the head starts to move.")

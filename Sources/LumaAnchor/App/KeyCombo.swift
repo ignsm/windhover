@@ -22,12 +22,13 @@ struct KeyCombo: Codable, Equatable {
         label = symbols + keyName
     }
 
-    /// Builds a combo from a key press; nil without Control, Option or Command,
-    /// because a bare key would be taken away from every other app.
+    /// Builds a combo from a key press. A function key may stand alone; any other key
+    /// needs Control, Option or Command, or it would be taken away from every other app.
     init?(event: NSEvent) {
         let flags = event.modifierFlags.intersection(Self.allowedModifiers)
-        guard !flags.intersection([.control, .option, .command]).isEmpty else { return nil }
         let code = Int(event.keyCode)
+        let isFunctionKey = Self.specialKeys[code]?.hasPrefix("F") == true
+        guard isFunctionKey || !flags.intersection([.control, .option, .command]).isEmpty else { return nil }
         let name = Self.specialKeys[code] ?? event.charactersIgnoringModifiers?.uppercased() ?? "?"
         self.init(keyCode: code, modifiers: flags, keyName: name)
     }

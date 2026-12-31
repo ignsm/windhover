@@ -15,8 +15,8 @@ struct LumaAnchorApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("Advanced Settings", id: "advanced") {
-            AdvancedSettingsView(model: model)
+        Window("Settings", id: "settings") {
+            SettingsView(model: model)
         }
         .windowResizability(.contentSize)
 

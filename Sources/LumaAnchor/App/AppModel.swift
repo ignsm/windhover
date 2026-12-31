@@ -143,6 +143,10 @@ final class AppModel {
         if settings.shortcuts != old.shortcuts { registerHotKeys() }
         if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage { syncVoice() }
         guard phase == .showing else { return }
+        if settings.leanIn != old.leanIn, settings.fixedInRoom {
+            settings.trackingMode = settings.leanIn ? .sixDoF : .threeDoF
+            return
+        }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
         if settings.content != old.content || settings.captureScale != old.captureScale
             || settings.showCursor != old.showCursor || settings.effectiveZoom != old.effectiveZoom {

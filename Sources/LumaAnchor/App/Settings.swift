@@ -15,7 +15,9 @@ enum TrackingMode: String, Codable, CaseIterable, Identifiable {
 enum StabilizationPreset: String, Codable, CaseIterable, Identifiable {
     case off, low, medium, high, custom
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { self == .custom ? "Tuned to me" : rawValue.capitalized }
+    /// Strengths offered in the window; switching stabilization off is a separate switch.
+    static let strengths: [StabilizationPreset] = [.low, .medium, .high, .custom]
 }
 
 enum SamplingMode: Int, Codable, CaseIterable, Identifiable {
@@ -35,7 +37,7 @@ enum SamplingMode: Int, Codable, CaseIterable, Identifiable {
 enum ProjectionMode: String, Codable, CaseIterable, Identifiable {
     case perspective, flatPan
     var id: String { rawValue }
-    var title: String { self == .perspective ? "Perspective (true plane)" : "Flat pan (pixel-exact)" }
+    var title: String { self == .perspective ? "True perspective" : "Sharpest" }
 }
 
 enum CaptureScale: String, Codable, CaseIterable, Identifiable {
@@ -78,9 +80,11 @@ struct Settings: Codable, Equatable {
     var stabilizationEnabled = true
     var refreshRate = 0
     var sampling = SamplingMode.bicubic
-    var projection = ProjectionMode.perspective
+    var projection = ProjectionMode.flatPan
     var rollCompensation = false
     var keepInView = true
+    /// Whether a room-fixed screen also follows leaning in and out (6DoF).
+    var leanIn = false
     var sharpness = 0.0
     var diagonalFOVDegrees = 52.0
     var predictionMode = PredictionMode.toPresentation
@@ -108,6 +112,12 @@ struct Settings: Codable, Equatable {
 
     /// The monitor has a fixed size in the room; a smaller picture means it stands farther away.
     var distanceMetres: Double { Self.referenceDistance / effectiveZoom }
+
+    /// The screen either stays where it was put in the room or is fixed to the head.
+    var fixedInRoom: Bool {
+        get { trackingMode != .off }
+        set { trackingMode = newValue ? (leanIn ? .sixDoF : .threeDoF) : .off }
+    }
 
     func combo(for action: HotKeyAction) -> KeyCombo {
         shortcuts[action.id] ?? action.defaultCombo
@@ -140,6 +150,7 @@ struct Settings: Codable, Equatable {
         zoom = min(max(value(.zoom, d.zoom), Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
         trackingMode = value(.trackingMode, d.trackingMode)
         preset = value(.preset, d.preset)
+        leanIn = value(.leanIn, trackingMode == .sixDoF)
         customStabilization = value(.customStabilization, d.customStabilization)
         stabilizationEnabled = value(.stabilizationEnabled, d.stabilizationEnabled)
         refreshRate = value(.refreshRate, d.refreshRate)
@@ -163,6 +174,10 @@ struct Settings: Codable, Equatable {
         magnifierZoom = Self.magnifierSteps.min { abs($0 - stored) < abs($1 - stored) } ?? d.magnifierZoom
         sharpness = min(max(value(.sharpness, d.sharpness), 0), 1)
         shortcuts = value(.shortcuts, d.shortcuts)
+        if preset == .off {
+            preset = d.preset
+            stabilizationEnabled = false
+        }
     }
 }
 

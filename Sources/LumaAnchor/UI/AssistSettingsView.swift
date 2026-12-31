@@ -1,36 +1,23 @@
 import SwiftUI
 
-/// Auto-tuning of the stabilisation and the voice command settings.
-struct CalibrationSection: View {
+/// Progress and result of tuning the stabilization to the wearer.
+struct CalibrationStatus: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        Section {
-            HStack {
-                Button("Tune to My Head", action: model.calibrateStabilization)
-                    .disabled(!model.canCalibrate)
-                Spacer()
-                status
-            }
-        } header: {
-            Text("Automatic tuning")
-        } footer: {
-            Text("Wear the glasses, press Start, then hold your head the way you normally do while reading for five seconds. The rest thresholds and the freeze are fitted to your natural tremor and saved as the Custom preset.")
-        }
-    }
-
-    @ViewBuilder private var status: some View {
         switch model.calibration {
         case .idle:
-            if !model.canCalibrate { Text("Needs tracking to be running").foregroundStyle(.secondary) }
+            Text(model.canCalibrate ? "Hold your head as when reading, for 5 seconds." : "Press Start first.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         case .measuring(let progress):
             ProgressView(value: progress).frame(width: 140)
         case .done(let measurement):
-            Text(String(format: "Tremor %.1f °/s, sway %.2f°", measurement.typicalSpeed, measurement.wander))
-                .monospacedDigit()
+            Text(String(format: "Tuned. Holds still through sway up to %.2f°.", measurement.wander))
+                .font(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
         case .failed:
-            Text("No tracking data. Try again.").foregroundStyle(.red)
+            Text("No tracking data. Try again.").font(.callout).foregroundStyle(.red)
         }
     }
 }
@@ -62,8 +49,8 @@ struct VoiceSection: View {
     private func title(_ command: VoiceCommand) -> String {
         switch command {
         case .recentre: "Recenter"
-        case .zoomIn: "Bring closer"
-        case .zoomOut: "Push back"
+        case .zoomIn: "Larger"
+        case .zoomOut: "Smaller"
         case .toggleStabilization: "Stabilization on or off"
         case .stop: "Stop showing"
         case .start: "Start showing"

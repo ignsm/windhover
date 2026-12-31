@@ -16,7 +16,7 @@ struct MenuPanel: View {
                 .buttonStyle(.borderedProminent)
                 .tint(model.phase == .idle ? .accentColor : .red)
                 .disabled(model.phase == .idle && !model.glassesConnected)
-                Button("Recenter", action: model.recentre)
+                Button("Recenter  \(model.settings.combo(for: .recentre).label)", action: model.recentre)
                     .disabled(!model.isShowing || model.settings.trackingMode == .off)
                     .help(model.settings.combo(for: .recentre).label)
             }
@@ -41,12 +41,14 @@ struct MenuPanel: View {
             Divider()
             ScreenSection(model: model)
             Divider()
-            MotionSection(model: model)
+            PictureSection(model: model)
+            Divider()
+            SteadinessSection(model: model)
             Divider()
             footer
         }
         .padding(24)
-        .frame(width: 420)
+        .frame(width: 440)
     }
 
     private var header: some View {
@@ -83,7 +85,8 @@ struct MenuPanel: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Button("Advanced Settings…") { open("advanced") }
+                Button("Settings…") { open("settings") }
+                    .keyboardShortcut(",", modifiers: .command)
                 Button("Diagnostics…") { open("diagnostics") }
                 Spacer()
             }
