@@ -6,6 +6,7 @@
 
 #include "viture_device_carina.h"
 #include "viture_glasses_provider.h"
+#include "viture_protocol_public.h"
 #include "viture_result.h"
 
 extern const char* GetVersionString(void);
@@ -137,6 +138,24 @@ int wh_gyro_history(float* out, int capacity) {
     for (int i = 0; i < count; i++) out[i] = gHistory[(start + (uint64_t)i) % HISTORY_CAPACITY];
     os_unfair_lock_unlock(&gLock);
     return count;
+}
+
+int wh_level(WHHandle handle, int kind) {
+    if (!handle) return -1;
+    return kind == VITURE_VALUE_ID_VOLUME ? xr_device_provider_get_volume_level(handle)
+                                          : xr_device_provider_get_brightness_level(handle);
+}
+
+int wh_level_max(WHHandle handle, int kind) {
+    int maximum = 0;
+    if (!handle || xr_device_provider_get_value_max(handle, kind, &maximum) != VITURE_GLASSES_SUCCESS) return -1;
+    return maximum;
+}
+
+int wh_set_level(WHHandle handle, int kind, int level) {
+    if (!handle) return -1;
+    return kind == VITURE_VALUE_ID_VOLUME ? xr_device_provider_set_volume_level(handle, level)
+                                          : xr_device_provider_set_brightness_level(handle, level);
 }
 
 void wh_close(WHHandle handle) {

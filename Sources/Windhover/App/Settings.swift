@@ -26,6 +26,8 @@ struct Settings: Codable, Equatable {
     var latePoseSampling = true
     var captureScale = CaptureScale.auto
     var showCursor = true
+    var tiltDegrees = 0.0
+    var glassesKeys = true
     var content = ContentSource.desktop
     var showHUD = false
     var manageMirroring = true
@@ -36,6 +38,7 @@ struct Settings: Codable, Equatable {
     var shortcuts: [String: KeyCombo] = [:]
 
     static let zoomRange = 0.25...1.0
+    static let tiltRange = -5.0...5.0
     static let roomAfterRange = 0.1...0.65
     static let maximumScreenCount = 1 + VirtualDisplays.maximumCount
     static let magnifierSteps = [1.25, 1.5, 1.75, 2.0]
@@ -135,6 +138,8 @@ struct Settings: Codable, Equatable {
         latePoseSampling = value(.latePoseSampling, d.latePoseSampling)
         captureScale = value(.captureScale, d.captureScale)
         showCursor = value(.showCursor, d.showCursor)
+        tiltDegrees = min(max(value(.tiltDegrees, d.tiltDegrees), Self.tiltRange.lowerBound), Self.tiltRange.upperBound)
+        glassesKeys = value(.glassesKeys, d.glassesKeys)
         content = value(.content, d.content)
         showHUD = value(.showHUD, d.showHUD)
         manageMirroring = value(.manageMirroring, d.manageMirroring)

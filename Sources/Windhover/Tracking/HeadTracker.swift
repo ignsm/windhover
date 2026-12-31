@@ -13,6 +13,11 @@ struct TrackerInfo: Equatable {
     var is6DoF = false
 }
 
+enum GlassesLevel: Int32 {
+    case brightness = 0
+    case volume = 1
+}
+
 enum TrackerError: LocalizedError {
     case unsupportedProduct(Int)
     case openFailed(code: Int32)
@@ -74,6 +79,18 @@ final class HeadTracker: @unchecked Sendable {
             let position = SIMD3(Double(raw.px), Double(raw.py), Double(raw.pz))
             return TrackerSample(pose: Pose(orientation: simd_quatd(vector: vector / length), position: position),
                                  isStable: raw.status == 0)
+        }
+    }
+
+    func adjust(_ level: GlassesLevel, _ change: (Int, Int) -> Int) -> (value: Int, maximum: Int)? {
+        handle.withLockUnchecked { pointer -> (value: Int, maximum: Int)? in
+            guard let pointer else { return nil }
+            let maximum = Int(wh_level_max(pointer, level.rawValue))
+            let current = Int(wh_level(pointer, level.rawValue))
+            guard maximum > 0, current >= 0 else { return nil }
+            let wanted = min(max(change(current, maximum), 0), maximum)
+            if wanted != current, wh_set_level(pointer, level.rawValue, Int32(wanted)) != 0 { return nil }
+            return (wanted, maximum)
         }
     }
 

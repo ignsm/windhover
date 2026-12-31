@@ -1,23 +1,8 @@
 import CoreMedia
 import Metal
 import os
+import QuartzCore
 import ScreenCaptureKit
-
-enum CaptureError: LocalizedError {
-    case displayNotFound
-    case permissionDenied
-    case stoppedWhileStarting
-
-    var errorDescription: String? {
-        switch self {
-        case .displayNotFound: "The display to capture is not available."
-        case .stoppedWhileStarting: "macOS stopped the screen capture as it started."
-        case .permissionDenied:
-            "Screen Recording permission is needed. Allow Windhover in System Settings → Privacy & Security → "
-                + "Screen & System Audio Recording, then relaunch Windhover."
-        }
-    }
-}
 
 final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     struct Options: Equatable {
@@ -30,6 +15,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private struct State {
         var frame: SurfaceFrame?
         var frameCount = 0
+        var lastFrameTime = 0.0
         var pointSize = SIMD2<Double>(1, 1)
         var source: ObjectIdentifier?
     }
@@ -52,6 +38,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     @MainActor var isRunning: Bool { stream != nil }
     var latestFrame: SurfaceFrame? { state.withLockUnchecked { $0.frame } }
     var pointSize: SIMD2<Double> { state.withLockUnchecked { $0.pointSize } }
+    var lastFrameTime: Double { state.withLockUnchecked { $0.lastFrameTime } }
 
     func takeFrameCount() -> Int {
         state.withLockUnchecked { current in
@@ -63,6 +50,14 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     @MainActor
     func apply(_ options: Options) async throws {
         try await serially { try await self.applyNow(options) }
+    }
+
+    @MainActor
+    func restart() async throws {
+        try await serially {
+            guard let options = self.options else { return }
+            try await self.startNow(options)
+        }
     }
 
     @MainActor
@@ -169,6 +164,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             guard $0.source == source else { return }
             $0.frame = frame
             $0.frameCount += 1
+            $0.lastFrameTime = CACurrentMediaTime()
         }
     }
 

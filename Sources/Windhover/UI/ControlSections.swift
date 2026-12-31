@@ -74,6 +74,17 @@ struct ScreenPane: View {
         } footer: {
             Text("Leaning in needs a lit room with some detail in view, and a few seconds to learn it.")
         }
+
+        Section {
+            SliderRow(title: "Tilt", value: $model.settings.tiltDegrees, range: Settings.tiltRange, step: 0.1,
+                      format: "%+.1f", unit: "°")
+            LabeledContent("Back to level") {
+                Button("Reset") { model.settings.tiltDegrees = 0 }.disabled(model.settings.tiltDegrees == 0)
+            }
+        } footer: {
+            Text("Turns the picture if it looks tilted because the glasses sit a little crooked. "
+                + "Plus turns it clockwise. Any tilt makes text slightly softer.")
+        }
     }
 
     private var sizeValue: String {

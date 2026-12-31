@@ -14,6 +14,7 @@ extension AppModel {
     func settingsChanged(from old: Settings) {
         pushConfig()
         if settings.shortcuts != old.shortcuts { registerHotKeys() }
+        if settings.glassesKeys != old.glassesKeys { syncMediaKeys() }
         if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage
             || settings.voiceHoldToTalk != old.voiceHoldToTalk
             || settings.voiceWakeWord != old.voiceWakeWord { syncVoice() }

@@ -26,6 +26,8 @@ Windhover is an independent project. It is not affiliated with or endorsed by VI
 - Captures one display with ScreenCaptureKit and draws it with Metal on the glasses display, in step with its 120 Hz refresh.
 - Keeps the virtual monitor fixed in the room or fixed to the head, with recentring.
 - One to three screens side by side in an arc. The extra ones are virtual displays that macOS treats as real monitors.
+- The Mac's volume and brightness keys control the glasses while showing.
+- Tilt correction of up to 5° for glasses that sit a little crooked.
 - Size from 25% to 100%, shown with the matching distance in metres, and a separate close-up of 125% to 200% for small details.
 - When you turn away, the monitor can stay where it is or come along once most of it has left the view. It returns to its place when you look back.
 - Can show the room through the camera in the glasses while you are turned away.
@@ -109,7 +111,7 @@ Change any of them in **Settings → Shortcuts**.
 | Permission | Needed for | When macOS asks |
 |---|---|---|
 | Screen Recording | Capturing the desktop | First Start |
-| Accessibility | Moving windows that macOS opens on the glasses display back to the Mac display | When you press **Allow…** |
+| Accessibility | Moving windows that macOS opens on the glasses display back to the Mac display; reading the volume and brightness keys | When you press **Allow…** |
 | Camera | The room view | When you turn the room view on |
 | Microphone and Speech Recognition | Voice commands | When you turn voice commands on |
 
