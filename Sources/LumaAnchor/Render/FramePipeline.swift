@@ -35,6 +35,8 @@ struct FramePipeline {
         var isFrozen = false
         var isPixelSnapped = false
         var texelsPerPixel = 1.0
+        /// 0 while the monitor fills the view, 1 when the head has turned away from it.
+        var turnedAway = 0.0
     }
 
     private var stabilizer = Stabilizer()
@@ -116,6 +118,12 @@ struct FramePipeline {
         }
         result.pose = pose
         result.mapping = SceneGeometry.mapping(head: pose, anchor: monitor, layout: layout)
+
+        let drawnCentre = SceneGeometry.projectedCentre(head: pose, anchor: monitor, layout: layout)
+        let share = drawnCentre.map { SceneGeometry.visibleShare(centre: $0, layout: layout) } ?? 0
+        // The camera picture fades in between 80% and 55% of the monitor left in view.
+        let away = min(max((0.8 - share) / 0.25, 0), 1)
+        result.turnedAway = away * away * (3 - 2 * away)
 
         let still = result.stabilizer.isResting || result.isFrozen
         if params.pixelSnapEnabled, still, result.mapping.isVisible,

@@ -38,6 +38,8 @@ final class AppModel {
     var voiceHeard = ""
     @ObservationIgnored var isResumingCapture = false
     @ObservationIgnored var isWarmingUp = false
+    @ObservationIgnored var camera: GlassesCamera?
+    var cameraProblem: String?
 
     @ObservationIgnored let tracker = HeadTracker()
     @ObservationIgnored let trackerQueue = DispatchQueue(label: "lumaanchor.tracker")
@@ -164,6 +166,7 @@ final class AppModel {
             || settings.showCursor != old.showCursor || settings.effectiveZoom != old.effectiveZoom {
             Task { await syncCapture() }
         }
+        if settings.showSurroundings != old.showSurroundings { syncCamera() }
         if settings.refreshRate != old.refreshRate { Task { await restartOutput() } }
     }
 

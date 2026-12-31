@@ -51,6 +51,10 @@ void la_imu_state(LAImuState* out);
 // each 10 ms block, bias removed), oldest first. Returns the count.
 int la_gyro_history(float* out, int capacity);
 
+// USB ids of the colour camera built into the glasses with `productID`.
+// Returns 0 on success, -1 when the model has no such camera.
+int la_camera_ids(int productID, int* vendorID, int* cameraProductID);
+
 void la_close(LAHandle handle);
 
 #ifdef __cplusplus

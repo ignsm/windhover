@@ -173,3 +173,21 @@ final class LeashTests: XCTestCase {
         XCTAssertEqual(SceneGeometry.leashed(anchor: .identity, head: head(yaw: 2), layout: layout), .identity)
     }
 }
+
+final class VisibleShareTests: XCTestCase {
+    func testShareFollowsHowMuchOfTheMonitorIsOnTheDisplay() {
+        var layout = SceneLayout()
+        layout.zoom = 1
+        let size = layout.pointSize
+        XCTAssertEqual(SceneGeometry.visibleShare(centre: layout.displayCentre, layout: layout), 1, accuracy: 1e-9)
+        // Centre on the left edge: the right half is on the display.
+        XCTAssertEqual(SceneGeometry.visibleShare(centre: SIMD2(0, 600), layout: layout), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(SceneGeometry.visibleShare(centre: SIMD2(-size.x, 600), layout: layout), 0, accuracy: 1e-9)
+    }
+
+    func testMonitorLargerThanTheDisplayCountsAsFullyInViewWhileItCoversIt() {
+        var layout = SceneLayout()
+        layout.zoom = 2
+        XCTAssertEqual(SceneGeometry.visibleShare(centre: SIMD2(700, 500), layout: layout), 1, accuracy: 1e-9)
+    }
+}

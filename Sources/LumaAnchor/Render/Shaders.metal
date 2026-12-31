@@ -8,6 +8,8 @@ struct Uniforms {
     int visible;
     float4 hudRect;        // x, y, width, height in display pixels; width 0 = hidden
     float sharpness;       // 0 = off
+    float backdropOpacity; // 0 = black around the monitor, 1 = camera picture
+    float4 backdropMap;    // xy: share of the camera picture shown, zw: display size in pixels
 };
 
 struct VertexOut {
@@ -92,6 +94,7 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
                                 constant Uniforms& u [[buffer(0)]],
                                 texture2d<float> source [[texture(0)]],
                                 texture2d<float> hud [[texture(1)]],
+                                texture2d<float> backdrop [[texture(2)]],
                                 sampler linearSampler [[sampler(0)]],
                                 sampler mipSampler [[sampler(1)]]) {
     float2 pixel = in.position.xy;
@@ -103,6 +106,7 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
     float2 texelsPerPixel = max(abs(ddx), abs(ddy));
 
     float3 color = float3(0.0);
+    float covered = 0.0;
     if (u.visible != 0 && h.z > 0.0) {
         float2 edge = min(texel, u.textureSize - texel) / max(texelsPerPixel, float2(1e-6));
         float coverage = saturate(min(edge.x, edge.y) + 0.5);
@@ -139,7 +143,12 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
                 sampled.rgb = sharpen(source, linearSampler, sampled.rgb, texel, u.textureSize, ddx, ddy, u.sharpness);
             }
             color = sampled.rgb * coverage;
+            covered = coverage;
         }
+    }
+    if (u.backdropOpacity > 0.0 && covered < 1.0) {
+        float2 uv = pixel / u.backdropMap.zw * u.backdropMap.xy + (1.0 - u.backdropMap.xy) * 0.5;
+        color += backdrop.sample(linearSampler, uv, level(0)).rgb * (1.0 - covered) * u.backdropOpacity;
     }
 
     if (u.hudRect.z > 0.0) {

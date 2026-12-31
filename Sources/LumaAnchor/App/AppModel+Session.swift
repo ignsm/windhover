@@ -41,6 +41,7 @@ extension AppModel {
             isWarmingUp = false
             pushConfig()
             setPhase(.showing)
+            syncCamera()
         } catch {
             teardownOutput()
             setPhase(.idle)
@@ -89,6 +90,7 @@ extension AppModel {
 
     func teardownOutput() {
         isWarmingUp = false
+        camera?.stop()
         presenter?.hide()
         let capture = capture
         Task { await capture?.stop() }
@@ -168,8 +170,10 @@ extension AppModel {
         capture.onStop = { [weak self] _ in
             Task { @MainActor in await self?.resumeCapture() }
         }
-        let presenter = GlassesPresenter(renderer: renderer, tracker: tracker, capture: capture)
+        let camera = GlassesCamera(device: device)
+        let presenter = GlassesPresenter(renderer: renderer, tracker: tracker, capture: capture, camera: camera)
         self.capture = capture
+        self.camera = camera
         self.presenter = presenter
         return presenter
     }

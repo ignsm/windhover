@@ -42,6 +42,10 @@ struct ScreenSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            ToggleRow(title: "Show the room when I turn away",
+                      caption: model.cameraProblem ?? "Uses the camera in the glasses. The view is a little late "
+                          + "and not to scale.",
+                      isOn: $model.settings.showSurroundings)
         }
     }
 

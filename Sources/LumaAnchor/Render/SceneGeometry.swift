@@ -62,6 +62,18 @@ enum SceneGeometry {
              position: head.position)
     }
 
+    /// How much of the monitor is on the display, 0...1, for a monitor drawn with its centre at `centre`.
+    /// A monitor larger than the display counts as fully in view while it covers the display.
+    static func visibleShare(centre: SIMD2<Double>, layout: SceneLayout) -> Double {
+        let size = layout.pointSize * layout.zoom
+        let low = simd_max(centre - size / 2, .zero)
+        let high = simd_min(centre + size / 2, layout.displaySize)
+        let overlap = simd_max(high - low, .zero)
+        let whole = simd_min(size, layout.displaySize)
+        guard whole.x > 0, whole.y > 0 else { return 0 }
+        return overlap.x * overlap.y / (whole.x * whole.y)
+    }
+
     /// Share of the monitor that stays in view when the head has turned far away.
     static let leashVisibleShare = 0.4
 

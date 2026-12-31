@@ -157,3 +157,14 @@ void la_close(LAHandle handle) {
     xr_device_provider_shutdown(handle);
     xr_device_provider_destroy(handle);
 }
+
+#include "viture_camera_provider.h"
+
+int la_camera_ids(int productID, int* vendorID, int* cameraProductID) {
+    int vid = xr_camera_provider_get_camera_vid(productID);
+    int pid = xr_camera_provider_get_camera_pid(productID);
+    if (vid <= 0 || pid <= 0) return -1;
+    *vendorID = vid;
+    *cameraProductID = pid;
+    return 0;
+}

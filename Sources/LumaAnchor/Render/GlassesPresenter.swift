@@ -10,6 +10,7 @@ final class GlassesPresenter: NSObject, CAMetalDisplayLinkDelegate {
     private let renderer: Renderer
     private let tracker: HeadTracker
     private let capture: ScreenCapture
+    private let camera: GlassesCamera
     private let testPattern: MTLTexture?
     private let hud: HUDOverlay?
     private let config = OSAllocatedUnfairLock(initialState: RenderConfig())
@@ -25,7 +26,8 @@ final class GlassesPresenter: NSObject, CAMetalDisplayLinkDelegate {
     private var pipeline = FramePipeline()
     private var meter = FrameMeter()
 
-    init(renderer: Renderer, tracker: HeadTracker, capture: ScreenCapture) {
+    init(renderer: Renderer, tracker: HeadTracker, capture: ScreenCapture, camera: GlassesCamera) {
+        self.camera = camera
         self.renderer = renderer
         self.tracker = tracker
         self.capture = capture
@@ -134,9 +136,12 @@ final class GlassesPresenter: NSObject, CAMetalDisplayLinkDelegate {
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness)
         frame.hud = current.settings.showHUD || isFlashing ? hud?.texture : nil
+        let room = current.settings.showSurroundings && !current.blank ? camera.latestFrame : nil
+        frame.backdrop = room?.texture
+        frame.backdropOpacity = Float(result.turnedAway)
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
         renderer.encode(frame, into: update.drawable.texture, commandBuffer: commandBuffer)
-        commandBuffer.addCompletedHandler { _ in _ = captured }
+        commandBuffer.addCompletedHandler { _ in _ = (captured, room) }
         commandBuffer.present(update.drawable)
         commandBuffer.commit()
 

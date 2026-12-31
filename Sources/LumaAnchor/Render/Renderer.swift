@@ -12,6 +12,9 @@ final class Renderer {
         var hudOrigin = SIMD2<Float>(24, 24)
         /// 0 leaves the picture untouched, 1 is the strongest sharpening.
         var sharpness: Float = 0
+        /// Camera picture drawn around the monitor, head-locked, and how strongly.
+        var backdrop: MTLTexture?
+        var backdropOpacity: Float = 0
     }
 
     private struct Uniforms {
@@ -21,6 +24,8 @@ final class Renderer {
         var visible: Int32 = 0
         var hudRect = SIMD4<Float>(repeating: 0)
         var sharpness: Float = 0
+        var backdropOpacity: Float = 0
+        var backdropMap = SIMD4<Float>(1, 1, 1, 1)
     }
 
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
@@ -90,6 +95,14 @@ final class Renderer {
             uniforms.textureSize = SIMD2(Float(source.width), Float(source.height))
             uniforms.visible = frame.mapping.isVisible ? 1 : 0
         }
+        if let backdrop = frame.backdrop, frame.backdropOpacity > 0 {
+            // Fill the display with the camera picture, cropping whichever side is too long.
+            let display = Float(target.width) / Float(target.height)
+            let camera = Float(backdrop.width) / Float(backdrop.height)
+            let share = camera > display ? SIMD2(display / camera, 1) : SIMD2(1, camera / display)
+            uniforms.backdropOpacity = frame.backdropOpacity
+            uniforms.backdropMap = SIMD4(share.x, share.y, Float(target.width), Float(target.height))
+        }
         if let hud = frame.hud {
             uniforms.hudRect = SIMD4(frame.hudOrigin.x, frame.hudOrigin.y, Float(hud.width), Float(hud.height))
         }
@@ -103,6 +116,7 @@ final class Renderer {
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setFragmentTexture(source ?? placeholder, index: 0)
         encoder.setFragmentTexture(frame.hud ?? placeholder, index: 1)
+        encoder.setFragmentTexture(frame.backdrop ?? placeholder, index: 2)
         encoder.setFragmentSamplerState(linearSampler, index: 0)
         encoder.setFragmentSamplerState(mipSampler, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
