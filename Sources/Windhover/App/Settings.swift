@@ -28,6 +28,7 @@ struct Settings: Codable, Equatable {
     var showCursor = true
     var tiltDegrees = 0.0
     var glassesKeys = true
+    var startsWhenConnected = true
     var content = ContentSource.desktop
     var showHUD = false
     var manageMirroring = true
@@ -140,6 +141,7 @@ struct Settings: Codable, Equatable {
         showCursor = value(.showCursor, d.showCursor)
         tiltDegrees = min(max(value(.tiltDegrees, d.tiltDegrees), Self.tiltRange.lowerBound), Self.tiltRange.upperBound)
         glassesKeys = value(.glassesKeys, d.glassesKeys)
+        startsWhenConnected = value(.startsWhenConnected, d.startsWhenConnected)
         content = value(.content, d.content)
         showHUD = value(.showHUD, d.showHUD)
         manageMirroring = value(.manageMirroring, d.manageMirroring)
