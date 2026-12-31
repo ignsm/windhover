@@ -43,6 +43,7 @@ struct FramePipeline {
     private var lastTime: Double?
     private var deferredSample: TrackerSample?
     private var lastRaw = Pose.identity
+    private var hasPose = false
     private(set) var rawJitter = JitterMeter()
     private(set) var outputJitter = JitterMeter()
 
@@ -84,7 +85,11 @@ struct FramePipeline {
             lastRaw = sample.pose
             if settings.trackingMode == .threeDoF { lastRaw.position = .zero }
             result.trackerStable = sample.isStable
+            hasPose = true
         }
+        // Until the tracker has given a real pose there is nothing to anchor to: centring on
+        // a made-up one would leave the monitor far off once the real pose arrives.
+        guard hasPose else { return headLocked(result, layout: layout) }
         result.trackerActive = true
         result.rawPose = lastRaw
         result.stabilizer = stabilizer.process(raw: lastRaw, speed: speed, dt: dt, params: params)
@@ -135,6 +140,7 @@ struct FramePipeline {
         result.mapping = mapping.snapped(at: layout.displayCentre)?.mapping ?? mapping
         result.isPixelSnapped = true
         anchor = nil
+        hasPose = false
         stabilizer.reset()
         rawJitter.reset()
         outputJitter.reset()

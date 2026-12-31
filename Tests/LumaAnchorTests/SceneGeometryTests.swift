@@ -130,9 +130,9 @@ final class LeashTests: XCTestCase {
         Pose(orientation: simd_quatd(yaw: radians(yaw), pitch: radians(pitch)), position: .zero)
     }
 
-    /// Distance from the display centre at which a fifth of the monitor is still in view.
+    /// Distance from the display centre at which two fifths of the monitor is still in view.
     private func limit(_ layout: SceneLayout) -> SIMD2<Double> {
-        layout.displaySize / 2 + layout.pointSize * layout.zoom / 2 * 0.6
+        layout.displaySize / 2 + layout.pointSize * layout.zoom / 2 * 0.2
     }
 
     func testMonitorStaysAtHomeWhileEnoughOfItIsInView() {
@@ -142,7 +142,7 @@ final class LeashTests: XCTestCase {
         }
     }
 
-    func testTurningFarKeepsAFifthOfTheMonitorInView() {
+    func testTurningFarKeepsTwoFifthsOfTheMonitorInView() {
         let layout = layout(zoom: 1)
         for yaw in [-50.0, -85.0, -120.0, 170.0] {
             let drawn = SceneGeometry.leashed(anchor: .identity, head: head(yaw: yaw), layout: layout)
@@ -160,7 +160,7 @@ final class LeashTests: XCTestCase {
         XCTAssertEqual((centre.x - 960).sign, (left.x - 960).sign)
     }
 
-    func testLookingUpKeepsAFifthInView() {
+    func testLookingUpKeepsTwoFifthsInView() {
         let layout = layout(zoom: 1)
         let drawn = SceneGeometry.leashed(anchor: .identity, head: head(yaw: 0, pitch: 50), layout: layout)
         let centre = SceneGeometry.projectedCentre(head: head(yaw: 0, pitch: 50), anchor: drawn, layout: layout)!

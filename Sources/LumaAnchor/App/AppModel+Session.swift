@@ -32,6 +32,11 @@ extension AppModel {
             presenter.show(on: screen, frameRate: settings.refreshRate)
             refreshDisplayInfo()
             setPhase(.showing)
+            Task {
+                // Once more when the first frames are out, in case the pose still moved while the screen came up.
+                try? await Task.sleep(for: .milliseconds(400))
+                if isShowing { recentre() }
+            }
         } catch {
             teardownOutput()
             setPhase(.idle)
@@ -48,7 +53,11 @@ extension AppModel {
         var calmChecks = 0
         for _ in 0..<30 {
             try? await Task.sleep(for: .milliseconds(100))
-            guard phase == .starting, let current = tracker.sample(prediction: 0)?.pose.orientation else { return }
+            guard phase == .starting else { return }
+            guard let current = tracker.sample(prediction: 0)?.pose.orientation else {
+                calmChecks = 0
+                continue
+            }
             let drift = degrees(previous?.angle(to: current) ?? .pi)
             let headMotion = degrees(Double(tracker.imuState().angularSpeed)) * 0.1
             calmChecks = drift < headMotion + 0.05 ? calmChecks + 1 : 0

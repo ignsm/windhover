@@ -63,11 +63,11 @@ enum SceneGeometry {
     }
 
     /// Share of the monitor that stays in view when the head has turned far away.
-    static let leashVisibleShare = 0.2
+    static let leashVisibleShare = 0.4
 
-    /// Leash: where to draw a monitor whose home is `anchor`. While at least a fifth
+    /// Leash: where to draw a monitor whose home is `anchor`. While at least two fifths
     /// of it is in view it stays at home. When the head turns further it comes along,
-    /// keeping that fifth in view, and it is back at home as soon as the head returns.
+    /// keeping that much in view, and it is back at home as soon as the head returns.
     static func leashed(anchor: Pose, head: Pose, layout: SceneLayout) -> Pose {
         let half = layout.pointSize * layout.zoom / 2
         let limit = layout.displaySize / 2 + half * (1 - 2 * leashVisibleShare)
