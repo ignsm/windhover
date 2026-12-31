@@ -10,6 +10,8 @@ final class GlassesPresenter {
     private let camera: GlassesCamera
     private let testPattern: MTLTexture?
     private let hud: HUDOverlay?
+    private let recordingMark: MTLTexture?
+    let recorder: FrameRecorder?
     private let config = OSAllocatedUnfairLock(initialState: RenderConfig())
     private let published = OSAllocatedUnfairLock(initialState: DiagnosticsSnapshot())
     private let flashEnd = OSAllocatedUnfairLock(initialState: CFTimeInterval(0))
@@ -25,9 +27,16 @@ final class GlassesPresenter {
         self.captures = captures
         testPattern = TestPattern.makeTexture(device: renderer.device)
         hud = HUDOverlay(device: renderer.device)
+        recordingMark = RecordingMark.makeTexture(device: renderer.device)
+        recorder = FrameRecorder(device: renderer.device)
     }
 
     var diagnostics: DiagnosticsSnapshot { published.withLock { $0 } }
+
+    var pixelSize: (width: Int, height: Int) {
+        let size = config.withLock { $0.displaySize }
+        return (Int(size.x), Int(size.y))
+    }
 
     func update(_ newConfig: RenderConfig) {
         config.withLock { current in
@@ -85,6 +94,7 @@ final class GlassesPresenter {
     }
 
     func hide() {
+        recorder?.stopRecording()
         loop?.stop()
         loop = nil
         window?.orderOut(nil)
@@ -115,15 +125,27 @@ final class GlassesPresenter {
         }
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness(texelsPerPixel: result.texelsPerPixel))
-        frame.hud = current.settings.showHUD || isFlashing ? hud?.texture : nil
         let room = current.settings.showsRoom && !current.blank ? camera.latestFrame : nil
         frame.backdrop = room?.texture
         frame.backdropOpacity = Float(result.turnedAway)
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
-        renderer.encode(frame, into: update.drawable.texture, commandBuffer: commandBuffer)
+        let target = update.drawable.texture
+        let clean = frame
+        let showsHUD = current.settings.showHUD || isFlashing
+        frame.hud = showsHUD ? hud?.texture : (recorder?.isRecording == true ? recordingMark : nil)
+        renderer.encode(frame, into: target, commandBuffer: commandBuffer)
         commandBuffer.addCompletedHandler { _ in _ = (captured, room) }
         commandBuffer.present(update.drawable)
         commandBuffer.commit()
+        if let copy = recorder?.target(width: target.width, height: target.height, now: start),
+           let extra = renderer.commandQueue.makeCommandBuffer() {
+            renderer.encode(clean, into: copy.texture, commandBuffer: extra)
+            extra.addCompletedHandler { [recorder] _ in
+                _ = (captured, room)
+                recorder?.finish(copy)
+            }
+            extra.commit()
+        }
 
         loop.meter.add(frameStart: start, frameEnd: CACurrentMediaTime())
         if let rates = loop.meter.takeReading(now: start) {

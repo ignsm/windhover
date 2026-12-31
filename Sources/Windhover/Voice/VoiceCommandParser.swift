@@ -1,7 +1,8 @@
 import Foundation
 
 extension AppCommand {
-    static let spoken: [AppCommand] = [.recentre, .zoomIn, .zoomOut, .toggleStabilization, .stop, .start]
+    static let spoken: [AppCommand] = [.recentre, .zoomIn, .zoomOut, .toggleStabilization, .stop, .start, .screenshot,
+                                       .toggleRecording]
 }
 
 enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
@@ -28,6 +29,8 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
             (.zoomIn, ["zoom in", "closer", "bigger", "larger"]),
             (.recentre, ["recenter", "re-center", "center", "centre"]),
             (.toggleStabilization, ["stabilization", "stabilisation", "stabilize"]),
+            (.screenshot, ["screenshot", "screen shot", "snapshot", "take a picture"]),
+            (.toggleRecording, ["record", "video"]),
             (.stop, ["stop", "hide"]),
             (.start, ["start", "show"]),
         ]
@@ -36,8 +39,10 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
             (.zoomIn, ["ближе", "приблизь", "больше", "крупнее", "зум ин"]),
             (.recentre, ["центр", "по центру", "сброс", "ресентер", "рисентер", "ресентр", "рецентр"]),
             (.toggleStabilization, ["стабилизац"]),
-            (.stop, ["стоп", "скрой", "выключи"]),
-            (.start, ["старт", "покажи", "включи"]),
+            (.screenshot, ["скриншот", "снимок", "сфотографируй"]),
+            (.toggleRecording, ["запись", "запис", "запиш", "видео"]),
+            (.stop, ["стоп", "скрой", "выключи", "останови", "заверши", "хватит"]),
+            (.start, ["старт", "покажи", "включи", "начни", "начать"]),
         ]
         }
     }
@@ -54,6 +59,7 @@ struct VoiceCommandParser {
     var needsWakeWord = true
     private var handledWakeWords = 0
     private var handledText = ""
+    private(set) var isHolding = false
 
     init(language: VoiceLanguage, wakeWord: String = "", needsWakeWord: Bool = true) {
         self.language = language
@@ -66,14 +72,22 @@ struct VoiceCommandParser {
         handledText = ""
     }
 
-    mutating func consume(_ transcript: String) -> [AppCommand] {
+    mutating func consume(_ transcript: String, settled: Bool = true) -> [AppCommand] {
+        isHolding = false
         let text = transcript.lowercased()
         let wakes = wakePositions(in: text)
         if !text.hasPrefix(handledText) { reset() }
         var commands: [AppCommand] = []
         for (index, wake) in wakes.enumerated() where index >= handledWakeWords {
             let end = index + 1 < wakes.count ? wakes[index + 1].lowerBound : text.endIndex
-            guard let command = command(in: text[wake.upperBound..<end]) else { break }
+            let tail = text[wake.upperBound..<end]
+            guard let found = command(in: tail) else { break }
+            let mayContinue = index == wakes.count - 1 && found.endsTheTail && Self.openers.contains(found.command)
+            if !settled, mayContinue {
+                isHolding = true
+                break
+            }
+            let command = recordingCommand(in: tail, verb: found.command) ?? found.command
             commands.append(command)
             handledWakeWords = index + 1
             handledText = String(text[..<end])
@@ -101,15 +115,28 @@ struct VoiceCommandParser {
         return distinct
     }
 
-    private func command(in tail: Substring) -> AppCommand? {
+    private static let openers: Set<AppCommand> = [.start, .stop]
+
+    private func recordingCommand(in tail: Substring, verb: AppCommand) -> AppCommand? {
         let window = tail.prefix(40)
-        var best: (position: Substring.Index, command: AppCommand)?
+        let words = language.phrases.first { $0.command == .toggleRecording }?.words ?? []
+        guard words.contains(where: { window.contains($0) }) else { return nil }
+        return verb == .stop ? .stopRecording : (verb == .start ? .startRecording : .toggleRecording)
+    }
+
+    private func command(in tail: Substring) -> (command: AppCommand, endsTheTail: Bool)? {
+        let window = tail.prefix(40)
+        var best: (range: Range<Substring.Index>, command: AppCommand)?
         for entry in language.phrases {
             for word in entry.words {
                 guard let range = window.range(of: word) else { continue }
-                if best == nil || range.lowerBound < best!.position { best = (range.lowerBound, entry.command) }
+                let earlier = best.map { range.lowerBound < $0.range.lowerBound } ?? true
+                let longer = best.map { range.lowerBound == $0.range.lowerBound && range.upperBound > $0.range.upperBound }
+                if earlier || longer == true { best = (range, entry.command) }
             }
         }
-        return best?.command
+        return best.map {
+            ($0.command, window[$0.range.upperBound...].allSatisfy { !$0.isLetter })
+        }
     }
 }

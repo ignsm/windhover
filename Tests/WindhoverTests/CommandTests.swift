@@ -11,7 +11,8 @@ final class CommandTests: XCTestCase {
     }
 
     func testStoredShortcutIdentifiersStayStable() {
-        XCTAssertEqual(AppCommand.allCases.map(\.rawValue), Array(1...8))
+        XCTAssertEqual(AppCommand.allCases.map(\.rawValue), Array(1...12))
+        XCTAssertEqual(AppCommand.screenshot.rawValue, 9)
         XCTAssertEqual(AppCommand.stop.rawValue, 5)
         XCTAssertEqual(AppCommand.talk.rawValue, 7)
     }

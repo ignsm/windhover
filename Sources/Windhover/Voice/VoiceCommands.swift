@@ -34,6 +34,7 @@ final class VoiceCommands {
     private var hasTap = false
     private var isWanted = false
     private var lastCommand: (command: AppCommand, time: Date)?
+    private var settle: DispatchWorkItem?
     private var engineObserver: NSObjectProtocol?
     private(set) var isListening = false
 
@@ -141,9 +142,19 @@ final class VoiceCommands {
     private func handle(_ result: SFSpeechRecognitionResult) {
         let transcript = result.bestTranscription.formattedString
         onHeard?(transcript)
-        let commands = parser.consume(transcript)
+        settle?.cancel()
+        let commands = parser.consume(transcript, settled: result.isFinal)
         for command in commands where isNew(command) { onCommand?(command) }
         if !commands.isEmpty, !result.isFinal { endRequest() }
+        guard parser.isHolding else { return }
+        let waited = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let late = self.parser.consume(transcript)
+            for command in late where self.isNew(command) { self.onCommand?(command) }
+            if !late.isEmpty { self.endRequest() }
+        }
+        settle = waited
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: waited)
     }
 
     private func startNextTask(generation current: Int) {

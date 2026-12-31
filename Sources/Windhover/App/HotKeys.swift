@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 extension AppCommand {
-    static let withShortcut = allCases.filter { $0 != .start }
+    static let withShortcut = allCases.filter { ![.start, .startRecording, .stopRecording].contains($0) }
 
     var defaultCombo: KeyCombo? {
         let modifiers: NSEvent.ModifierFlags = [.control, .option, .command]
@@ -14,7 +14,9 @@ extension AppCommand {
         case .stop: return KeyCombo(keyCode: kVK_ANSI_Q, modifiers: modifiers, keyName: "Q")
         case .toggleMagnifier: return KeyCombo(keyCode: kVK_ANSI_M, modifiers: modifiers, keyName: "M")
         case .talk: return KeyCombo(keyCode: kVK_Space, modifiers: modifiers, keyName: "Space")
-        case .start: return nil
+        case .screenshot: return KeyCombo(keyCode: kVK_ANSI_P, modifiers: modifiers, keyName: "P")
+        case .toggleRecording: return KeyCombo(keyCode: kVK_ANSI_V, modifiers: modifiers, keyName: "V")
+        case .start, .startRecording, .stopRecording: return nil
         }
     }
 }

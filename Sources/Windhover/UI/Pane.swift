@@ -48,6 +48,7 @@ extension AppModel {
         case .starting: return "Setting up the displays"
         case .waitingForGlasses: return "The picture comes back when they return"
         case .showing:
+            if isRecording { return "Recording video" }
             if settings.trackingMode == .sixDoF, !diagnostics.trackerStable { return "Still learning the room" }
             return String(format: "%.0f fps", diagnostics.framesPerSecond)
         }
