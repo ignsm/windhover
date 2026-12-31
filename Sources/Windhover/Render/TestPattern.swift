@@ -31,7 +31,7 @@ enum TestPattern {
         }
         canvas.fill(CGRect(x: w / 2, y: h / 2 - 12, width: 1, height: 24), .red)
         canvas.fill(CGRect(x: w / 2 - 12, y: h / 2, width: 24, height: 1), .red)
-        canvas.text("LumaAnchor test pattern  1920 x 1200", at: CGPoint(x: 40, y: 24), font: label, color: dim)
+        canvas.text("Windhover test pattern  1920 x 1200", at: CGPoint(x: 40, y: 24), font: label, color: dim)
     }
 
     private static func drawLines(_ canvas: BitmapCanvas, origin: CGPoint) {

@@ -24,7 +24,7 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate {
             }
             link.invalidate()
         }
-        thread.name = "lumaanchor.render"
+        thread.name = "windhover.render"
         thread.qualityOfService = .userInteractive
         thread.start()
     }

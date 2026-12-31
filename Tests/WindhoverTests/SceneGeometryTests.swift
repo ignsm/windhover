@@ -1,6 +1,6 @@
 import simd
 import XCTest
-@testable import LumaAnchor
+@testable import Windhover
 
 final class SceneGeometryTests: XCTestCase {
     private func assertEqual(_ a: SIMD2<Double>, _ b: SIMD2<Double>, accuracy: Double,

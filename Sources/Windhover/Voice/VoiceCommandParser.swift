@@ -15,7 +15,7 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
     }
 
     var wakeWords: [String] {
-        self == .english ? ["luma", "looma", "lumar", "luna"] : ["люма", "лума", "люмо", "юма"]
+        self == .english ? ["windhover", "wind hover", "windhaver", "wind over"] : ["виндховер", "винд ховер", "виндховир", "винтховер"]
     }
 
     var phrases: [(command: AppCommand, words: [String])] {
@@ -40,7 +40,7 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
     }
 
     var examples: [(command: AppCommand, phrase: String)] {
-        let wake = self == .english ? "Luma" : "Люма"
+        let wake = self == .english ? "Windhover" : "Виндховер"
         return phrases.map { ($0.command, "\(wake), \($0.words[0])") }
     }
 }

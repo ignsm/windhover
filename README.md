@@ -1,4 +1,4 @@
-# LumaAnchor
+# Windhover
 
 A native macOS app that pins the Mac desktop in space inside VITURE Luma Ultra XR glasses. It replaces SpaceWalker for desk work: text, Figma, a browser, a code editor.
 
@@ -6,7 +6,7 @@ The goal is a picture as steady and as sharp as a direct cable connection. When 
 
 Everything runs on the Mac. No server, no network, no account.
 
-LumaAnchor is an independent project. It is not affiliated with or endorsed by VITURE.
+Windhover is an independent project. It is not affiliated with or endorsed by VITURE.
 
 ## What it does
 
@@ -51,22 +51,22 @@ Vendor/VitureSDK/aarch64/libusb-1.0.0.dylib
 
 ```bash
 ./Scripts/build.sh
-open build/LumaAnchor.app
+open build/Windhover.app
 ```
 
 The script signs ad hoc by default. macOS then forgets the Screen Recording permission after every rebuild, and library validation is off because ad-hoc code has no team. To avoid both, sign with an identity from your keychain:
 
 ```bash
 security find-identity -v -p codesigning
-LUMA_SIGN_IDENTITY="<identity hash or name>" ./Scripts/build.sh
+WINDHOVER_SIGN_IDENTITY="<identity hash or name>" ./Scripts/build.sh
 ```
 
 Tests and checks:
 
 ```bash
 xcodegen generate
-xcodebuild -project LumaAnchor.xcodeproj -scheme LumaAnchor -derivedDataPath build/DerivedData test
-build/LumaAnchor.app/Contents/MacOS/LumaAnchor --selftest
+xcodebuild -project Windhover.xcodeproj -scheme Windhover -derivedDataPath build/DerivedData test
+build/Windhover.app/Contents/MacOS/Windhover --selftest
 ```
 
 `--selftest` opens no window and changes no display. It renders off screen and proves that the head-locked picture, the pixel-snapped flat pan and the 2:1 downscale reproduce the source exactly. With the glasses plugged in it also reads the real tracker for a few seconds in 3DoF and 6DoF and prints the pose read time and the micro-jitter in pixels before and after stabilisation.
@@ -74,9 +74,9 @@ build/LumaAnchor.app/Contents/MacOS/LumaAnchor --selftest
 ## First run
 
 1. Quit SpaceWalker. Plug in the glasses.
-2. Open LumaAnchor. It has a control window and an eyeglasses icon in the menu bar with the same controls.
+2. Open Windhover. It has a control window and an eyeglasses icon in the menu bar with the same controls.
 3. Press **Start**. macOS asks for Screen Recording permission once. Allow it, then press **Relaunch** in the control window.
-4. If the glasses mirror the Mac display, LumaAnchor turns mirroring off for as long as it is showing and puts it back on Stop or Quit.
+4. If the glasses mirror the Mac display, Windhover turns mirroring off for as long as it is showing and puts it back on Stop or Quit.
 5. Look straight ahead and press **Recenter**.
 
 | Shortcut | Action |
@@ -90,7 +90,7 @@ build/LumaAnchor.app/Contents/MacOS/LumaAnchor --selftest
 
 Change any of them in **Settings → Shortcuts**.
 
-`open build/LumaAnchor.app --args --start` starts showing at launch.
+`open build/Windhover.app --args --start` starts showing at launch.
 
 ## Permissions
 
@@ -135,7 +135,7 @@ The control window has one switch and three strengths: Low, Medium, High. Each m
 
 ## Voice commands
 
-Off by default; turn them on in **Settings → Voice**. Recognition is on-device only. Say the wake word, then the command: “Luma, center”, “Luma, closer”, “Luma, farther”, “Luma, stop”. Russian is supported: «Люма, центр», «Люма, ближе», «Люма, дальше». Commands are heard only in the language chosen in the settings.
+Off by default; turn them on in **Settings → Voice**. Recognition is on-device only. Say the wake word, then the command: “Windhover, center”, “Windhover, closer”, “Windhover, farther”, “Windhover, stop”. Russian is supported: «Виндховер, центр», «Виндховер, ближе», «Виндховер, дальше». Commands are heard only in the language chosen in the settings.
 
 By default the app listens all the time and acts only after the wake word. It can instead listen only while the talk shortcut is held; the wake word is then not needed.
 
@@ -147,13 +147,13 @@ Checked on a Luma Ultra with firmware `12.0.02.002_20260901` and SDK 2.4.3:
 - The IMU callback runs at 1000 Hz; the glasses also report their vsync.
 - 6DoF needs the cameras to see the room. Face down on a desk the tracker stays in its "converging" state.
 
-LumaAnchor does not touch the glasses firmware or SpaceWalker.
+Windhover does not touch the glasses firmware or SpaceWalker.
 
 ## Layout
 
 ```
 Sources/Bridge/            C layer over libglasses
-Sources/LumaAnchor/
+Sources/Windhover/
   App/                     state, settings, hot keys, start and stop
   Glasses/                 USB hot-plug, display arrangement, window rescue
   Tracking/                SDK wrapper, pose maths

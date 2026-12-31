@@ -65,7 +65,7 @@ struct MenuPanel: View {
         if model.isShowing, !model.canRescueWindows {
             VStack(alignment: .leading, spacing: 10) {
                 Text("A window that macOS opens on the glasses display is hidden behind the picture. "
-                    + "With the Accessibility permission LumaAnchor moves such windows back to the Mac display.")
+                    + "With the Accessibility permission Windhover moves such windows back to the Mac display.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Allow…", action: model.allowWindowRescue)
@@ -105,7 +105,7 @@ struct MenuPanel: View {
 
     private var permissionNotice: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("LumaAnchor needs the Screen Recording permission to show the desktop. Allow it in System "
+            Text("Windhover needs the Screen Recording permission to show the desktop. Allow it in System "
                 + "Settings, then relaunch: macOS applies the permission only to a newly started app.")
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
@@ -133,7 +133,7 @@ struct MenuPanel: View {
             Spacer()
             Menu("More") {
                 Button("Reset to Defaults…") { confirmsReset = true }
-                Button("Quit LumaAnchor") { NSApp.terminate(nil) }
+                Button("Quit Windhover") { NSApp.terminate(nil) }
             }
             .fixedSize()
         }

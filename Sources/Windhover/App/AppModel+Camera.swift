@@ -12,7 +12,7 @@ extension AppModel {
             let granted = await AVCaptureDevice.requestAccess(for: .video)
             guard isShowing, settings.showsRoom else { return }
             guard granted else {
-                cameraProblem = "Camera access is off. Allow LumaAnchor in System Settings → "
+                cameraProblem = "Camera access is off. Allow Windhover in System Settings → "
                     + "Privacy & Security → Camera."
                 return
             }

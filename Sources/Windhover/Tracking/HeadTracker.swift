@@ -40,15 +40,15 @@ final class HeadTracker: @unchecked Sendable {
 
     var isOpen: Bool { handle.withLockUnchecked { $0 != nil } }
 
-    static var sdkVersion: String { String(cString: la_sdk_version()) }
+    static var sdkVersion: String { String(cString: wh_sdk_version()) }
 
     func open(productID: Int, sixDoF: Bool) throws {
         close()
-        guard la_product_supported(Int32(productID)) == 1 else { throw TrackerError.unsupportedProduct(productID) }
+        guard wh_product_supported(Int32(productID)) == 1 else { throw TrackerError.unsupportedProduct(productID) }
         let cache = Self.cacheDirectory()
         var code: Int32 = 0
         var firmware = [CChar](repeating: 0, count: 128)
-        let opened = la_open(Int32(productID), sixDoF ? 1 : 0, cache, &code, &firmware, Int32(firmware.count))
+        let opened = wh_open(Int32(productID), sixDoF ? 1 : 0, cache, &code, &firmware, Int32(firmware.count))
         guard let opened else { throw TrackerError.openFailed(code: code) }
         let opening = TrackerInfo(sdkVersion: Self.sdkVersion, firmware: String(cString: firmware), is6DoF: sixDoF)
         details.withLock { $0 = opening }
@@ -60,14 +60,14 @@ final class HeadTracker: @unchecked Sendable {
             defer { current = nil }
             return current
         }
-        la_close(previous)
+        wh_close(previous)
     }
 
     func sample(prediction: Double) -> TrackerSample? {
         handle.withLockUnchecked { pointer -> TrackerSample? in
             guard let pointer else { return nil }
-            var raw = LAPose()
-            guard la_pose(pointer, prediction, &raw) == 0 else { return nil }
+            var raw = WHPose()
+            guard wh_pose(pointer, prediction, &raw) == 0 else { return nil }
             let vector = simd_double4(Double(raw.qx), Double(raw.qy), Double(raw.qz), Double(raw.qw))
             let length = simd_length(vector)
             guard length > 0.5, length.isFinite else { return nil }
@@ -77,22 +77,22 @@ final class HeadTracker: @unchecked Sendable {
         }
     }
 
-    func imuState() -> LAImuState {
-        var state = LAImuState()
-        la_imu_state(&state)
+    func imuState() -> WHImuState {
+        var state = WHImuState()
+        wh_imu_state(&state)
         return state
     }
 
     func gyroHistory(count: Int) -> [Float] {
         var buffer = [Float](repeating: 0, count: count)
-        let filled = la_gyro_history(&buffer, Int32(count))
+        let filled = wh_gyro_history(&buffer, Int32(count))
         return Array(buffer.prefix(Int(filled)))
     }
 
     private static func cacheDirectory() -> String {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        let directory = base.appendingPathComponent("LumaAnchor/sdk", isDirectory: true)
+        let directory = base.appendingPathComponent("Windhover/sdk", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory.path
     }

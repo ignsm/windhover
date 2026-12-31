@@ -12,7 +12,7 @@ enum DisplayError: LocalizedError {
         case .glassesDisplayMissing: "The glasses display is not connected."
         case .sourceDisplayMissing: "There is no other display to capture."
         case .stillMirrored:
-            "The glasses mirror the Mac display. Turn mirroring off in System Settings → Displays, or allow LumaAnchor to manage mirroring."
+            "The glasses mirror the Mac display. Turn mirroring off in System Settings → Displays, or allow Windhover to manage mirroring."
         case .configurationFailed(let code): "macOS refused the display configuration (code \(code.rawValue))."
         }
     }

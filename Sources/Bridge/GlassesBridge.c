@@ -1,4 +1,4 @@
-#include "LumaBridge.h"
+#include "GlassesBridge.h"
 
 #include <math.h>
 #include <os/lock.h>
@@ -18,7 +18,7 @@ int xr_device_provider_get_glasses_version(XRDeviceProviderHandle handle, char* 
 #define BIAS_GATE 0.05f
 
 static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
-static LAImuState gState;
+static WHImuState gState;
 static double gFirstTimestamp, gPrevTimestamp;
 static float gSmoothed[3];
 static float gHistory[HISTORY_CAPACITY];
@@ -76,11 +76,11 @@ static void on_vsync(double timestamp) {
     (void)timestamp;
 }
 
-const char* la_sdk_version(void) { return GetVersionString(); }
+const char* wh_sdk_version(void) { return GetVersionString(); }
 
-int la_product_supported(int productId) { return xr_device_provider_is_product_id_valid(productId); }
+int wh_product_supported(int productId) { return xr_device_provider_is_product_id_valid(productId); }
 
-LAHandle la_open(int productId, int is6dof, const char* cacheDir, int* rc, char* firmware, int firmwareCapacity) {
+WHHandle wh_open(int productId, int is6dof, const char* cacheDir, int* rc, char* firmware, int firmwareCapacity) {
     int code = VITURE_GLASSES_ERROR_UNKNOWN;
     if (firmware && firmwareCapacity > 0) firmware[0] = 0;
     xr_device_provider_set_log_level(1);
@@ -112,7 +112,7 @@ LAHandle la_open(int productId, int is6dof, const char* cacheDir, int* rc, char*
     return handle;
 }
 
-int la_pose(LAHandle handle, double predictSeconds, LAPose* out) {
+int wh_pose(WHHandle handle, double predictSeconds, WHPose* out) {
     float pose[7] = {0, 0, 0, 1, 0, 0, 0};
     int status = 1;
     int rc = xr_device_provider_get_gl_pose_carina(handle, pose, predictSeconds, &status);
@@ -123,13 +123,13 @@ int la_pose(LAHandle handle, double predictSeconds, LAPose* out) {
     return rc;
 }
 
-void la_imu_state(LAImuState* out) {
+void wh_imu_state(WHImuState* out) {
     os_unfair_lock_lock(&gLock);
     *out = gState;
     os_unfair_lock_unlock(&gLock);
 }
 
-int la_gyro_history(float* out, int capacity) {
+int wh_gyro_history(float* out, int capacity) {
     os_unfair_lock_lock(&gLock);
     uint64_t available = gHistoryCount < HISTORY_CAPACITY ? gHistoryCount : HISTORY_CAPACITY;
     int count = (int)(available < (uint64_t)capacity ? available : (uint64_t)capacity);
@@ -139,7 +139,7 @@ int la_gyro_history(float* out, int capacity) {
     return count;
 }
 
-void la_close(LAHandle handle) {
+void wh_close(WHHandle handle) {
     if (!handle) return;
     xr_device_provider_stop(handle);
     xr_device_provider_shutdown(handle);
@@ -148,7 +148,7 @@ void la_close(LAHandle handle) {
 
 #include "viture_camera_provider.h"
 
-int la_camera_ids(int productID, int* vendorID, int* cameraProductID) {
+int wh_camera_ids(int productID, int* vendorID, int* cameraProductID) {
     int vid = xr_camera_provider_get_camera_vid(productID);
     int pid = xr_camera_provider_get_camera_pid(productID);
     if (vid <= 0 || pid <= 0) return -1;

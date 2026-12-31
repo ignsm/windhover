@@ -11,8 +11,8 @@ enum CaptureError: LocalizedError {
         switch self {
         case .displayNotFound: "The display to capture is not available."
         case .permissionDenied:
-            "Screen Recording permission is needed. Allow LumaAnchor in System Settings → Privacy & Security → "
-                + "Screen & System Audio Recording, then relaunch LumaAnchor."
+            "Screen Recording permission is needed. Allow Windhover in System Settings → Privacy & Security → "
+                + "Screen & System Audio Recording, then relaunch Windhover."
         }
     }
 }
@@ -33,7 +33,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     private let device: MTLDevice
-    private let queue = DispatchQueue(label: "lumaanchor.capture", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "windhover.capture", qos: .userInteractive)
     private let state = OSAllocatedUnfairLock(initialState: State())
     @MainActor private var stream: SCStream?
     @MainActor private var display: SCDisplay?

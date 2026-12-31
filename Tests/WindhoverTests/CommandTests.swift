@@ -1,5 +1,5 @@
 import XCTest
-@testable import LumaAnchor
+@testable import Windhover
 
 final class CommandTests: XCTestCase {
     func testEveryCommandWithAShortcutHasItsOwnDefault() {

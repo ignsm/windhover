@@ -9,9 +9,9 @@ final class VoiceCommands {
         var errorDescription: String? {
             switch self {
             case .microphoneDenied:
-                "Microphone access is off. Allow LumaAnchor in System Settings → Privacy & Security → Microphone."
+                "Microphone access is off. Allow Windhover in System Settings → Privacy & Security → Microphone."
             case .speechDenied:
-                "Speech recognition is off. Allow LumaAnchor in System Settings → Privacy & Security → "
+                "Speech recognition is off. Allow Windhover in System Settings → Privacy & Security → "
                     + "Speech Recognition."
             case .onDeviceUnavailable(let language):
                 "On-device recognition for \(language.title) is not installed. Turn on Dictation for this "

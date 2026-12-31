@@ -31,7 +31,7 @@ final class AppModel {
     private(set) var refusedShortcuts: Set<AppCommand> = []
 
     @ObservationIgnored let tracker = HeadTracker()
-    @ObservationIgnored let trackerQueue = DispatchQueue(label: "lumaanchor.tracker")
+    @ObservationIgnored let trackerQueue = DispatchQueue(label: "windhover.tracker")
     @ObservationIgnored let voice = VoiceCommands()
     @ObservationIgnored var capture: ScreenCapture?
     @ObservationIgnored var camera: GlassesCamera?

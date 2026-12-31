@@ -15,7 +15,7 @@ final class GlassesCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     }
 
     private let device: MTLDevice
-    private let queue = DispatchQueue(label: "lumaanchor.camera")
+    private let queue = DispatchQueue(label: "windhover.camera")
     private let latest = OSAllocatedUnfairLock<SurfaceFrame?>(initialState: nil)
     private var session: AVCaptureSession?
 
@@ -61,7 +61,7 @@ final class GlassesCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private static func find(glassesProductID: Int) -> AVCaptureDevice? {
         var vendor: Int32 = 0
         var product: Int32 = 0
-        guard la_camera_ids(Int32(glassesProductID), &vendor, &product) == 0 else { return nil }
+        guard wh_camera_ids(Int32(glassesProductID), &vendor, &product) == 0 else { return nil }
         let wanted = "VendorID_\(vendor) ProductID_\(product)"
         let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video,
                                                          position: .unspecified)

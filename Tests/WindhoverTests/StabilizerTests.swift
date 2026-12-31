@@ -1,6 +1,6 @@
 import simd
 import XCTest
-@testable import LumaAnchor
+@testable import Windhover
 
 final class StabilizerTests: XCTestCase {
     private let dt = 1.0 / 120

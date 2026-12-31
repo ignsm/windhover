@@ -3,7 +3,7 @@ import ApplicationServices
 import os
 
 enum WindowRescue {
-    private static let queue = DispatchQueue(label: "lumaanchor.windows", qos: .utility)
+    private static let queue = DispatchQueue(label: "windhover.windows", qos: .utility)
     private static let isBusy = OSAllocatedUnfairLock(initialState: false)
 
     static var isAllowed: Bool { AXIsProcessTrusted() }

@@ -1,49 +1,49 @@
 import simd
 import XCTest
-@testable import LumaAnchor
+@testable import Windhover
 
 final class VoiceCommandParserTests: XCTestCase {
     func testCommandAfterTheTranscriptStartsOverIsHeard() {
         var parser = VoiceCommandParser(language: .russian)
-        XCTAssertEqual(parser.consume("люма центр"), [.recentre])
-        XCTAssertEqual(parser.consume("люма центр"), [])
-        XCTAssertEqual(parser.consume("люма"), [])
-        XCTAssertEqual(parser.consume("люма ближе"), [.zoomIn])
+        XCTAssertEqual(parser.consume("виндховер центр"), [.recentre])
+        XCTAssertEqual(parser.consume("виндховер центр"), [])
+        XCTAssertEqual(parser.consume("виндховер"), [])
+        XCTAssertEqual(parser.consume("виндховер ближе"), [.zoomIn])
     }
 
     func testCommandNeedsTheWakeWord() {
         var parser = VoiceCommandParser(language: .english)
         XCTAssertEqual(parser.consume("please stop the meeting and zoom in"), [])
-        XCTAssertEqual(parser.consume("please stop the meeting and zoom in luma center"), [.recentre])
+        XCTAssertEqual(parser.consume("please stop the meeting and zoom in windhover center"), [.recentre])
     }
 
     func testGrowingTranscriptFiresEachCommandOnce() {
         var parser = VoiceCommandParser(language: .english)
-        XCTAssertEqual(parser.consume("Luma"), [])
-        XCTAssertEqual(parser.consume("Luma zoom"), [])
-        XCTAssertEqual(parser.consume("Luma zoom out"), [.zoomOut])
-        XCTAssertEqual(parser.consume("Luma zoom out a bit"), [])
-        XCTAssertEqual(parser.consume("Luma zoom out a bit Luma closer"), [.zoomIn])
+        XCTAssertEqual(parser.consume("Windhover"), [])
+        XCTAssertEqual(parser.consume("Windhover zoom"), [])
+        XCTAssertEqual(parser.consume("Windhover zoom out"), [.zoomOut])
+        XCTAssertEqual(parser.consume("Windhover zoom out a bit"), [])
+        XCTAssertEqual(parser.consume("Windhover zoom out a bit Windhover closer"), [.zoomIn])
         parser.reset()
-        XCTAssertEqual(parser.consume("Luma closer"), [.zoomIn])
+        XCTAssertEqual(parser.consume("Windhover closer"), [.zoomIn])
     }
 
     func testZoomInAndZoomOutAreToldApart() {
         var parser = VoiceCommandParser(language: .english)
-        XCTAssertEqual(parser.consume("luma zoom in luma zoom out luma farther luma bigger"),
+        XCTAssertEqual(parser.consume("windhover zoom in windhover zoom out windhover farther windhover bigger"),
                        [.zoomIn, .zoomOut, .zoomOut, .zoomIn])
     }
 
     func testCommandFarFromTheWakeWordIsIgnored() {
         var parser = VoiceCommandParser(language: .english)
-        XCTAssertEqual(parser.consume("luma is the name of the glasses that I bought last week so stop"), [])
+        XCTAssertEqual(parser.consume("windhover is the name of the app that I found last week so stop"), [])
     }
 
     func testRussianPhrases() {
         var parser = VoiceCommandParser(language: .russian)
-        XCTAssertEqual(parser.consume("Люма, по центру"), [.recentre])
-        XCTAssertEqual(parser.consume("Люма, по центру. Люма дальше"), [.zoomOut])
-        XCTAssertEqual(parser.consume("Люма, по центру. Люма дальше люма ближе люма стабилизацию люма стоп"),
+        XCTAssertEqual(parser.consume("Виндховер, по центру"), [.recentre])
+        XCTAssertEqual(parser.consume("Виндховер, по центру. Виндховер дальше"), [.zoomOut])
+        XCTAssertEqual(parser.consume("Виндховер, по центру. Виндховер дальше виндховер ближе виндховер стабилизацию виндховер стоп"),
                        [.zoomIn, .toggleStabilization, .stop])
     }
 
