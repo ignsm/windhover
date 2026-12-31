@@ -23,10 +23,13 @@ final class VirtualDisplays {
             displays.append(display)
             ids.append(wh_virtual_display_id(display))
         }
+        let created = ids
         for _ in 0..<30 {
-            if Set(ids).isSubset(of: GlassesDisplay.onlineDisplays()) { return ids }
+            guard ids == created else { throw CancellationError() }
+            if Set(created).isSubset(of: GlassesDisplay.onlineDisplays()) { return created }
             try? await Task.sleep(for: .milliseconds(100))
         }
+        guard ids == created else { throw CancellationError() }
         removeAll()
         throw DisplayError.extraScreensRefused
     }

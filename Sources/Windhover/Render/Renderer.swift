@@ -39,7 +39,12 @@ final class Renderer {
     private let linearSampler: MTLSamplerState
     private let mipSampler: MTLSamplerState
     private let placeholder: MTLTexture
-    private var mips: [Int: (texture: MTLTexture, source: ObjectIdentifier?)] = [:]
+    private struct Mip {
+        let texture: MTLTexture
+        weak var source: MTLTexture?
+    }
+
+    private var mips: [Int: Mip] = [:]
 
     init(device: MTLDevice) throws {
         self.device = device
@@ -144,15 +149,15 @@ final class Renderer {
                 pixelFormat: source.pixelFormat, width: source.width, height: source.height, mipmapped: true)
             descriptor.usage = [.shaderRead, .renderTarget]
             descriptor.storageMode = .private
-            mips[slot] = device.makeTexture(descriptor: descriptor).map { ($0, nil) }
+            mips[slot] = device.makeTexture(descriptor: descriptor).map { Mip(texture: $0) }
         }
         guard let mip = mips[slot] else { return source }
-        if mip.source != ObjectIdentifier(source), let blit = commandBuffer.makeBlitCommandEncoder() {
+        if mip.source !== source, let blit = commandBuffer.makeBlitCommandEncoder() {
             blit.copy(from: source, sourceSlice: 0, sourceLevel: 0, to: mip.texture, destinationSlice: 0,
                       destinationLevel: 0, sliceCount: 1, levelCount: 1)
             blit.generateMipmaps(for: mip.texture)
             blit.endEncoding()
-            mips[slot] = (mip.texture, ObjectIdentifier(source))
+            mips[slot] = Mip(texture: mip.texture, source: source)
         }
         return mip.texture
     }

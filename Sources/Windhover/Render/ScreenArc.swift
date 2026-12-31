@@ -29,8 +29,10 @@ enum ScreenArc {
                 < facing(gaze, pose(base: anchor, slot: slots[second], step: step))
         } ?? 0
         let slot = slots[nearest]
+        let used = slots.prefix(layouts.count)
         let held = SceneGeometry.leashed(anchor: pose(base: anchor, slot: slot, step: step), head: head,
-                                         layout: layouts[nearest])
+                                         layout: layouts[nearest],
+                                         neighbours: (used.contains(slot - 1), used.contains(slot + 1)))
         return pose(base: held, slot: -slot, step: step)
     }
 

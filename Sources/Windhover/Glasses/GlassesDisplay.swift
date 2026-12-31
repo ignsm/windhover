@@ -64,24 +64,35 @@ enum GlassesDisplay {
 
     static func arrange(glasses: CGDirectDisplayID, source: CGDirectDisplayID, extras: [CGDirectDisplayID] = [],
                         slots: [Int] = [0], manageMirroring: Bool) throws {
-        if ([glasses, source] + extras).contains(where: isMirrored) {
-            guard manageMirroring else { throw DisplayError.stillMirrored }
-            try configure { configuration in
-                for display in onlineDisplays() where CGDisplayMirrorsDisplay(display) != kCGNullDirectDisplay {
-                    CGConfigureDisplayMirrorOfDisplay(configuration, display, kCGNullDirectDisplay)
-                }
-            }
-        }
+        try stopMirroring(of: [glasses, source] + extras, allowed: manageMirroring)
         let mode = nativeModes(of: glasses).last
         let bounds = CGDisplayBounds(source)
+        let row = slots.prefix(extras.count + 1)
+        let others = extras.isEmpty ? [] : onlineDisplays().filter { !([glasses, source] + extras).contains($0) }
         try configure { configuration in
             if let mode { CGConfigureDisplayWithDisplayMode(configuration, glasses, mode, nil) }
             CGConfigureDisplayOrigin(configuration, source, 0, 0)
             for (extra, slot) in zip(extras, slots.dropFirst()) {
                 CGConfigureDisplayOrigin(configuration, extra, Int32(bounds.width) * Int32(slot), 0)
             }
-            let rightEdge = bounds.width * Double((slots.prefix(extras.count + 1).max() ?? 0) + 1)
+            let rightEdge = bounds.width * Double((row.max() ?? 0) + 1)
             CGConfigureDisplayOrigin(configuration, glasses, Int32(rightEdge), Int32(bounds.height))
+            var left = bounds.width * Double(row.min() ?? 0)
+            for other in others {
+                let size = CGDisplayBounds(other).size
+                CGConfigureDisplayOrigin(configuration, other, Int32(left), -Int32(size.height))
+                left += size.width
+            }
+        }
+    }
+
+    static func stopMirroring(of displays: [CGDirectDisplayID], allowed: Bool) throws {
+        guard displays.contains(where: isMirrored) else { return }
+        guard allowed else { throw DisplayError.stillMirrored }
+        try configure { configuration in
+            for display in onlineDisplays() where CGDisplayMirrorsDisplay(display) != kCGNullDirectDisplay {
+                CGConfigureDisplayMirrorOfDisplay(configuration, display, kCGNullDirectDisplay)
+            }
         }
     }
 

@@ -16,6 +16,10 @@ struct MenuPanel: View {
                     .disabled(!model.canRecentre)
             }
             .controlSize(.large)
+            if let problem = model.needsScreenPermission
+                ? "Windhover needs the Screen Recording permission. Open Windhover to allow it." : model.lastError {
+                Text(problem).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
             HStack {
                 Button("Open Windhover…") {

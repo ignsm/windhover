@@ -111,4 +111,16 @@ final class ScreenArcTests: XCTestCase {
         settings.screenCount = 1
         XCTAssertEqual(settings.screenSlots, [0])
     }
+
+    func testWideScreensDoNotJumpBetweenNeighbours() {
+        var wide = layout()
+        wide.pointSize = SIMD2(3024, 1890)
+        wide.textureSize = wide.pointSize
+        let layouts = [wide, wide, wide]
+        let step = degrees(ScreenArc.step(layout: wide))
+        for yaw in stride(from: -step, through: step, by: step / 16) {
+            let held = ScreenArc.leashed(anchor: .identity, head: head(yaw: yaw), layouts: layouts, slots: [0, 1, -1])
+            XCTAssertEqual(held.orientation.angle(to: Pose.identity.orientation), 0, accuracy: 1e-9, "yaw \(yaw)")
+        }
+    }
 }

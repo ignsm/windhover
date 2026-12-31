@@ -37,10 +37,13 @@ extension AppModel {
             throw DisplayError.sourceDisplayMissing
         }
         displaysArranged = true
-        let extras = try await virtualDisplays.create(count: settings.screenCount - 1, matching: source)
+        let slots = settings.screenSlots
+        arrangedSlots = slots
+        try GlassesDisplay.stopMirroring(of: [glasses, source], allowed: settings.manageMirroring)
+        let extras = try await virtualDisplays.create(count: slots.count - 1, matching: source)
         try stillCurrent(mine)
         try GlassesDisplay.arrange(glasses: glasses, source: source, extras: extras,
-                                   slots: settings.screenSlots, manageMirroring: settings.manageMirroring)
+                                   slots: slots, manageMirroring: settings.manageMirroring)
         let screen = try await waitForScreen(of: glasses, session: mine)
         try stillCurrent(mine)
         let presenter = try makePresenter()
@@ -53,7 +56,7 @@ extension AppModel {
 
         isWarmingUp = true
         recentre()
-        presenter.show(on: screen)
+        presenter.show(on: GlassesDisplay.screen(for: glasses) ?? screen)
         try? await Task.sleep(for: .milliseconds(600))
         try stillCurrent(mine)
         recentre()

@@ -69,7 +69,8 @@ enum SceneGeometry {
         return away * away * (3 - 2 * away)
     }
 
-    static func leashed(anchor: Pose, head: Pose, layout: SceneLayout) -> Pose {
+    static func leashed(anchor: Pose, head: Pose, layout: SceneLayout,
+                        neighbours: (left: Bool, right: Bool) = (false, false)) -> Pose {
         let half = layout.pointSize * layout.zoom / 2
         let limit = layout.displaySize / 2 + half * (1 - 2 * leashVisibleShare)
         let f = layout.focalLength
@@ -84,7 +85,8 @@ enum SceneGeometry {
                 return self.anchor(for: head)
             }
             let offset = centre - layout.displayCentre
-            let allowed = simd_clamp(offset, -limit, limit)
+            var allowed = simd_clamp(offset, -limit, limit)
+            if (offset.x > 0 && neighbours.left) || (offset.x < 0 && neighbours.right) { allowed.x = offset.x }
             guard simd_length(offset - allowed) > 1e-3 else { break }
             let yaw = result.orientation.yaw + atan(offset.x / f) - atan(allowed.x / f)
             let turn = atan(offset.y / f) - atan(allowed.y / f)

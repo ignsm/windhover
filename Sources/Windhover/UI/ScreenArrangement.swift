@@ -55,7 +55,7 @@ struct ScreenArrangement: View {
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: 3)
+        DragGesture(minimumDistance: 3, coordinateSpace: .global)
             .onChanged { value in
                 let stride = tile.width + 8 + spacing
                 let target = min(max(mainIndex + Int((value.translation.width / stride).rounded()), 0), count - 1)

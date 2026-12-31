@@ -113,10 +113,10 @@ struct FramePipeline {
         let poses = slots.map { ScreenArc.pose(base: monitor, slot: $0, step: step) }
         result.mappings = zip(poses, layouts).map { SceneGeometry.mapping(head: pose, anchor: $0, layout: $1) }
 
-        let share = zip(poses, layouts).compactMap { screen, layout in
+        let share = min(1, zip(poses, layouts).compactMap { screen, layout in
             SceneGeometry.projectedCentre(head: pose, anchor: screen, layout: layout)
                 .map { SceneGeometry.visibleShare(centre: $0, layout: layout) }
-        }.max() ?? 0
+        }.reduce(0, +))
         result.turnedAway = SceneGeometry.roomOpacity(visibleShare: share, threshold: settings.roomThreshold)
 
         let still = result.stabilizer.isResting || result.isFrozen
