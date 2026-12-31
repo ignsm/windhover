@@ -16,6 +16,14 @@ struct ScreenSection: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if model.settings.screenCount > 1 {
+                        ScreenArrangement(mainIndex: $model.settings.mainScreenIndex,
+                                          count: model.settings.screenCount)
+                        Text("Drag the main screen to where it should stand. Recenter puts it in front of you.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             StackedRow(title: "Size", value: sizeValue) {

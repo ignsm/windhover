@@ -4,8 +4,11 @@ import simd
 enum ScreenArc {
     static let gap = radians(2)
 
-    static func slot(ofScreen index: Int) -> Int {
-        [0, 1, -1][index % 3]
+    static func slots(count: Int, mainIndex: Int) -> [Int] {
+        let main = min(max(mainIndex, 0), max(count - 1, 0))
+        let others = (0..<count).map { $0 - main }.filter { $0 != 0 }
+            .sorted { abs($0) != abs($1) ? abs($0) < abs($1) : $0 > $1 }
+        return [0] + others
     }
 
     static func step(layout: SceneLayout) -> Double {
@@ -17,15 +20,15 @@ enum ScreenArc {
         return Pose(orientation: turn * base.orientation, position: base.position)
     }
 
-    static func leashed(anchor: Pose, head: Pose, layouts: [SceneLayout]) -> Pose {
+    static func leashed(anchor: Pose, head: Pose, layouts: [SceneLayout], slots: [Int]) -> Pose {
         guard let main = layouts.first else { return anchor }
         let step = step(layout: main)
         let gaze = head.orientation.act(SIMD3(0, 0, -1))
         let nearest = layouts.indices.max { first, second in
-            facing(gaze, pose(base: anchor, slot: slot(ofScreen: first), step: step))
-                < facing(gaze, pose(base: anchor, slot: slot(ofScreen: second), step: step))
+            facing(gaze, pose(base: anchor, slot: slots[first], step: step))
+                < facing(gaze, pose(base: anchor, slot: slots[second], step: step))
         } ?? 0
-        let slot = slot(ofScreen: nearest)
+        let slot = slots[nearest]
         let held = SceneGeometry.leashed(anchor: pose(base: anchor, slot: slot, step: step), head: head,
                                          layout: layouts[nearest])
         return pose(base: held, slot: -slot, step: step)

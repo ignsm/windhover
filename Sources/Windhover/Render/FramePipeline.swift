@@ -62,6 +62,7 @@ struct FramePipeline {
         var result = Result()
         let layouts = screens.map { Self.layout(for: $0, config: config) }
         let layout = layouts[0]
+        let slots = ScreenArc.slots(count: layouts.count, mainIndex: settings.mainScreenIndex)
         result.texelsPerPixel = 1 / layout.pixelsPerTexel
 
         let dt = min(max(timing.now - (lastTime ?? timing.now - 1.0 / 120), 1.0 / 480), 0.1)
@@ -105,11 +106,11 @@ struct FramePipeline {
         }
         var monitor = anchor ?? .identity
         if settings.keepInView {
-            monitor = ScreenArc.leashed(anchor: monitor, head: pose, layouts: layouts)
+            monitor = ScreenArc.leashed(anchor: monitor, head: pose, layouts: layouts, slots: slots)
         }
         result.pose = pose
         let step = ScreenArc.step(layout: layout)
-        let poses = layouts.indices.map { ScreenArc.pose(base: monitor, slot: ScreenArc.slot(ofScreen: $0), step: step) }
+        let poses = slots.map { ScreenArc.pose(base: monitor, slot: $0, step: step) }
         result.mappings = zip(poses, layouts).map { SceneGeometry.mapping(head: pose, anchor: $0, layout: $1) }
 
         let share = zip(poses, layouts).compactMap { screen, layout in

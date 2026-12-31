@@ -63,7 +63,7 @@ enum GlassesDisplay {
     }
 
     static func arrange(glasses: CGDirectDisplayID, source: CGDirectDisplayID, extras: [CGDirectDisplayID] = [],
-                        manageMirroring: Bool) throws {
+                        slots: [Int] = [0], manageMirroring: Bool) throws {
         if ([glasses, source] + extras).contains(where: isMirrored) {
             guard manageMirroring else { throw DisplayError.stillMirrored }
             try configure { configuration in
@@ -77,11 +77,10 @@ enum GlassesDisplay {
         try configure { configuration in
             if let mode { CGConfigureDisplayWithDisplayMode(configuration, glasses, mode, nil) }
             CGConfigureDisplayOrigin(configuration, source, 0, 0)
-            for (index, extra) in extras.enumerated() {
-                CGConfigureDisplayOrigin(configuration, extra, Int32(bounds.width) * Int32(ScreenArc.slot(ofScreen: index + 1)),
-                                         0)
+            for (extra, slot) in zip(extras, slots.dropFirst()) {
+                CGConfigureDisplayOrigin(configuration, extra, Int32(bounds.width) * Int32(slot), 0)
             }
-            let rightEdge = bounds.width * (extras.isEmpty ? 1 : 2)
+            let rightEdge = bounds.width * Double((slots.prefix(extras.count + 1).max() ?? 0) + 1)
             CGConfigureDisplayOrigin(configuration, glasses, Int32(rightEdge), Int32(bounds.height))
         }
     }

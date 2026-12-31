@@ -61,3 +61,7 @@ enum PredictionMode: String, Codable, CaseIterable, Identifiable {
         }
     }
 }
+
+enum MainScreenPosition: String, Codable, CaseIterable {
+    case left, centre, right
+}

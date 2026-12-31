@@ -72,6 +72,7 @@ final class CommandTests: XCTestCase {
         var settings = Settings()
         settings.zoom = 0.65
         settings.screenCount = 3
+        settings.mainScreenPosition = .right
         settings.magnifierOn = true
         settings.magnifierZoom = 1.75
         settings.leanIn = true

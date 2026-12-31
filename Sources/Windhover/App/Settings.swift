@@ -3,6 +3,7 @@ import Foundation
 struct Settings: Codable, Equatable {
     var zoom = 1.0
     var screenCount = 1
+    var mainScreenPosition = MainScreenPosition.centre
     var magnifierOn = false
     var magnifierZoom = 1.5
     var trackingMode = TrackingMode.threeDoF
@@ -55,6 +56,21 @@ struct Settings: Codable, Equatable {
         combo(for: command)?.label ?? "None"
     }
 
+    var mainScreenIndex: Int {
+        get {
+            switch mainScreenPosition {
+            case .left: 0
+            case .centre: screenCount == 3 ? 1 : 0
+            case .right: screenCount - 1
+            }
+        }
+        set {
+            mainScreenPosition = newValue <= 0 ? .left : (newValue >= screenCount - 1 ? .right : .centre)
+        }
+    }
+
+    var screenSlots: [Int] { ScreenArc.slots(count: screenCount, mainIndex: mainScreenIndex) }
+
     var showsRoom: Bool { showSurroundings && fixedInRoom }
 
     struct CapturePlan: Equatable {
@@ -97,6 +113,7 @@ struct Settings: Codable, Equatable {
         let d = Settings()
         zoom = min(max(value(.zoom, d.zoom), Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
         screenCount = min(max(value(.screenCount, d.screenCount), 1), Self.maximumScreenCount)
+        mainScreenPosition = value(.mainScreenPosition, d.mainScreenPosition)
         trackingMode = value(.trackingMode, d.trackingMode)
         preset = value(.preset, d.preset)
         leanIn = value(.leanIn, trackingMode == .sixDoF)

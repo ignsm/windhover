@@ -17,7 +17,7 @@ extension AppModel {
         if settings.voiceEnabled != old.voiceEnabled || settings.voiceLanguage != old.voiceLanguage
             || settings.voiceHoldToTalk != old.voiceHoldToTalk { syncVoice() }
         guard phase == .showing else { return }
-        if settings.screenCount != old.screenCount {
+        if settings.screenSlots != old.screenSlots {
             Task {
                 stop()
                 await start()

@@ -40,7 +40,7 @@ extension AppModel {
         let extras = try await virtualDisplays.create(count: settings.screenCount - 1, matching: source)
         try stillCurrent(mine)
         try GlassesDisplay.arrange(glasses: glasses, source: source, extras: extras,
-                                   manageMirroring: settings.manageMirroring)
+                                   slots: settings.screenSlots, manageMirroring: settings.manageMirroring)
         let screen = try await waitForScreen(of: glasses, session: mine)
         try stillCurrent(mine)
         let presenter = try makePresenter()
