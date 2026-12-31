@@ -1,4 +1,4 @@
-import Foundation
+import AVFoundation
 
 extension AppModel {
     func takeScreenshot() {
@@ -13,11 +13,20 @@ extension AppModel {
     func setRecording(_ on: Bool) {
         guard let presenter, let recorder = activeRecorder, recorder.isRecording != on else { return }
         guard on else { return recorder.stopRecording() }
+        guard settings.recordsVoice else { return startRecording(withSound: false) }
+        Task {
+            let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+            startRecording(withSound: allowed)
+        }
+    }
+
+    private func startRecording(withSound: Bool) {
+        guard let presenter, let recorder = activeRecorder, !recorder.isRecording else { return }
         do {
             let size = presenter.pixelSize
-            try recorder.startRecording(width: size.width, height: size.height)
+            try recorder.startRecording(width: size.width, height: size.height, withSound: withSound)
             isRecording = true
-            presenter.flash("Recording")
+            presenter.flash(withSound || !settings.recordsVoice ? "Recording" : "Recording without sound")
         } catch {
             presenter.flash(error.localizedDescription)
         }

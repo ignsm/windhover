@@ -74,6 +74,7 @@ final class CommandTests: XCTestCase {
         settings.zoom = 0.65
         settings.screenCount = 3
         settings.startsWhenConnected = false
+        settings.recordsVoice = false
         settings.tiltDegrees = -1.5
         settings.glassesKeys = false
         settings.voiceWakeWord = "Luma"
