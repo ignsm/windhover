@@ -4,7 +4,7 @@ struct ScreenSection: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        PanelSection(title: "Screen") {
+        PanelSection {
             ChoiceBar(options: [(true, "Fixed in the room"), (false, "Follows my head")],
                       selection: $model.settings.fixedInRoom)
             if VirtualDisplays.isAvailable {
@@ -78,7 +78,7 @@ struct PictureSection: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        PanelSection(title: "Picture") {
+        PanelSection {
             StackedRow(title: "Text") {
                 ChoiceBar(options: [(ProjectionMode.flatPan, ProjectionMode.flatPan.title),
                                     (ProjectionMode.perspective, ProjectionMode.perspective.title)],
@@ -101,7 +101,7 @@ struct SteadinessSection: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        PanelSection(title: "Steadiness") {
+        PanelSection {
             ToggleRow(title: "Stabilization  \(model.settings.shortcutLabel(for: .toggleStabilization))",
                       caption: "Holds the screen still against small head tremor.",
                       isOn: $model.settings.stabilizationEnabled)

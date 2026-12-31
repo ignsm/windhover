@@ -1,17 +1,10 @@
 import SwiftUI
 
 struct PanelSection<Content: View>: View {
-    let title: String
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(title.uppercased())
-                .font(.caption.weight(.semibold))
-                .kerning(0.4)
-                .foregroundStyle(.secondary)
-            content
-        }
+        VStack(alignment: .leading, spacing: 20) { content }
     }
 }
 

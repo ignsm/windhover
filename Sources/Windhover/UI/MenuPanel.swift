@@ -2,8 +2,7 @@ import SwiftUI
 
 struct MenuPanel: View {
     @Bindable var model: AppModel
-    @Environment(\.openWindow) private var openWindow
-    @State private var confirmsReset = false
+    @AppStorage("controlTab") private var tab = PanelTab.screen
 
     var fixedHeight: CGFloat?
 
@@ -11,26 +10,28 @@ struct MenuPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             if isWaitingForFirstConnection {
                 ScrollView { NotConnectedView(problem: model.lastError).padding(24) }
-                Divider()
-                footer.padding(.horizontal, 24).padding(.vertical, 16)
             } else {
-                top.padding(.horizontal, 24).padding(.vertical, 20)
+                top.padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 16)
+                ChoiceBar(options: PanelTab.allCases.map { ($0, $0.title) }, selection: $tab)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 16)
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         notices
-                        ScreenSection(model: model)
-                        Divider()
-                        PictureSection(model: model)
-                        Divider()
-                        SteadinessSection(model: model)
-                        Divider()
-                        footer
+                        switch tab {
+                        case .screen: ScreenSection(model: model)
+                        case .picture: PictureSection(model: model)
+                        case .steadiness: SteadinessSection(model: model)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
                 }
                 .scrollIndicators(.visible)
             }
+            Divider()
+            PanelFooter(model: model).padding(.horizontal, 24).padding(.vertical, 16)
         }
         .frame(width: 440)
         .frame(minHeight: 320, idealHeight: fixedHeight ?? 560, maxHeight: fixedHeight ?? .infinity)
@@ -136,26 +137,6 @@ struct MenuPanel: View {
             : "Listening. Nothing heard yet."
     }
 
-    private var footer: some View {
-        HStack(spacing: 8) {
-            Button("Settings…") { open("settings") }
-                .keyboardShortcut(",", modifiers: .command)
-            Button("Diagnostics…") { open("diagnostics") }
-            Spacer()
-            Menu("More") {
-                Button("Reset to Defaults…") { confirmsReset = true }
-                Button("Quit Windhover") { NSApp.terminate(nil) }
-            }
-            .fixedSize()
-        }
-        .controlSize(.large)
-        .confirmationDialog("Reset all settings?", isPresented: $confirmsReset) {
-            Button("Reset", role: .destructive, action: model.resetToDefaults)
-        } message: {
-            Text("Size, stabilization tuning and shortcuts go back to their defaults.")
-        }
-    }
-
     private var startTitle: String {
         switch model.phase {
         case .idle: "Start"
@@ -185,10 +166,5 @@ struct MenuPanel: View {
             }
             return model.settings.stabilizationEnabled ? "Stabilization on" : "Stabilization off"
         }
-    }
-
-    private func open(_ id: String) {
-        openWindow(id: id)
-        NSApp.activate(ignoringOtherApps: true)
     }
 }
