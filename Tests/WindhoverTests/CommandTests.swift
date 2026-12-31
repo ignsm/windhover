@@ -72,6 +72,8 @@ final class CommandTests: XCTestCase {
         var settings = Settings()
         settings.zoom = 0.65
         settings.screenCount = 3
+        settings.tiltDegrees = -1.5
+        settings.glassesKeys = false
         settings.voiceWakeWord = "Luma"
         settings.roomAfterHiddenShare = 0.5
         settings.mainScreenPosition = .right

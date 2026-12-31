@@ -24,6 +24,15 @@ struct ScreenMapping {
     var matrix = matrix_identity_double3x3
     var isVisible = true
 
+    func tilted(by angle: Double, around centre: SIMD2<Double>) -> ScreenMapping {
+        guard angle != 0 else { return self }
+        let c = cos(angle), s = sin(angle)
+        let back = simd_double3x3(rows: [SIMD3(c, s, centre.x - c * centre.x - s * centre.y),
+                                         SIMD3(-s, c, centre.y + s * centre.x - c * centre.y),
+                                         SIMD3(0, 0, 1)])
+        return ScreenMapping(matrix: matrix * back, isVisible: isVisible)
+    }
+
     func texel(at pixel: SIMD2<Double>) -> SIMD2<Double> {
         let h = matrix * SIMD3(pixel.x, pixel.y, 1)
         return SIMD2(h.x, h.y) / h.z

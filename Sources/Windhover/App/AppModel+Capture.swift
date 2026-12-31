@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import QuartzCore
 
 extension AppModel {
     func applyCapture() async throws {
@@ -49,6 +50,24 @@ extension AppModel {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+
+    func restartCaptureIfStalled() {
+        guard settings.content == .desktop, settings.capturePlan.showCursor, !isResumingCapture,
+              let pointer = CGEvent(source: nil)?.location,
+              let watched = ([capture].compactMap { $0 } + extraCaptures).first(where: { capture in
+                  capture.isRunning && capture.options.map { CGDisplayBounds($0.displayID).contains(pointer) } == true
+              }), let display = watched.options?.displayID else {
+            pointerWatch.forgetMovement()
+            return
+        }
+        let now = CACurrentMediaTime()
+        guard let movingSince = pointerWatch.movingSince(pointer: pointer, on: display, now: now),
+              pointerWatch.isStalled(lastFrame: watched.lastFrameTime, movingSince: movingSince, now: now) else {
+            return
+        }
+        pointerWatch.restarted(at: now)
+        Task { try? await watched.restart() }
     }
 
     var isCaptureComplete: Bool {

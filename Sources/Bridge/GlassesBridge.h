@@ -38,6 +38,10 @@ int wh_gyro_history(float* out, int capacity);
 
 int wh_camera_ids(int productID, int* vendorID, int* cameraProductID);
 
+int wh_level(WHHandle handle, int kind);
+int wh_level_max(WHHandle handle, int kind);
+int wh_set_level(WHHandle handle, int kind, int level);
+
 void wh_close(WHHandle handle);
 
 #ifdef __cplusplus

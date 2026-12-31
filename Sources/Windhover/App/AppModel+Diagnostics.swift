@@ -21,7 +21,11 @@ extension AppModel {
         gyroHistory = tracker.isOpen ? tracker.gyroHistory(count: 300) : []
         if settings.showHUD { presenter.updateHUD(lines: diagnostics.overlayLines) }
         pollCount += 1
-        if pollCount % 5 == 1 { rescueWindows() }
+        if pollCount % 5 == 1 {
+            rescueWindows()
+            syncMediaKeys()
+        }
+        restartCaptureIfStalled()
         if pollCount % 10 == 0, settings.content == .desktop, !isCaptureComplete {
             Task { await resumeCapture() }
         }

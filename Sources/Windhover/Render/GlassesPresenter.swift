@@ -108,8 +108,10 @@ final class GlassesPresenter {
             timing: FrameTiming(now: start, presentation: update.targetPresentationTimestamp))
 
         var frame = Renderer.Frame()
+        let tilt = radians(current.settings.tiltDegrees)
+        let centre = SIMD2(Double(update.drawable.texture.width), Double(update.drawable.texture.height)) / 2
         frame.screens = zip(result.mappings, textures).map {
-            Renderer.Screen(mapping: $0, source: current.blank ? nil : $1)
+            Renderer.Screen(mapping: $0.tilted(by: tilt, around: centre), source: current.blank ? nil : $1)
         }
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness)

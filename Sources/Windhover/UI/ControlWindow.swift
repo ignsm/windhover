@@ -100,5 +100,18 @@ struct ShortcutsPane: View {
         } footer: {
             Text("Press Change, then the keys. A function key works alone; other keys need ⌃, ⌥ or ⌘.")
         }
+        Section {
+            Toggle(isOn: $model.settings.glassesKeys) {
+                Text("Volume and brightness keys control the glasses")
+                Text("While showing. Volume keys act on the glasses only when sound plays through them.")
+            }
+            if model.settings.glassesKeys, !model.canRescueWindows {
+                LabeledContent("Needs the Accessibility permission") {
+                    Button("Allow…", action: model.allowWindowRescue)
+                }
+            }
+        } footer: {
+            Text("Works when the screen is fixed in the room.")
+        }
     }
 }
