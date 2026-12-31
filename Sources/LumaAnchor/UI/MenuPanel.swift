@@ -6,7 +6,32 @@ struct MenuPanel: View {
     @Environment(\.openWindow) private var openWindow
     @State private var confirmsReset = false
 
+    /// Height of the panel; nil lets the window decide and the user resize it.
+    var fixedHeight: CGFloat?
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            top.padding(24)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    ScreenSection(model: model)
+                    Divider()
+                    PictureSection(model: model)
+                    Divider()
+                    SteadinessSection(model: model)
+                }
+                .padding(24)
+            }
+            Divider()
+            footer.padding(.horizontal, 24).padding(.vertical, 16)
+        }
+        .frame(width: 440)
+        .frame(minHeight: 420, idealHeight: fixedHeight ?? 760, maxHeight: fixedHeight ?? .infinity)
+    }
+
+    /// Status, Start and Recenter stay in place while the settings scroll.
+    private var top: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
             HStack(spacing: 8) {
@@ -38,17 +63,7 @@ struct MenuPanel: View {
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider()
-            ScreenSection(model: model)
-            Divider()
-            PictureSection(model: model)
-            Divider()
-            SteadinessSection(model: model)
-            Divider()
-            footer
         }
-        .padding(24)
-        .frame(width: 440)
     }
 
     private var header: some View {

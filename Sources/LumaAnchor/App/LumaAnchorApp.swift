@@ -9,9 +9,10 @@ struct LumaAnchorApp: App {
             MenuPanel(model: model)
         }
         .windowResizability(.contentSize)
+        .defaultSize(width: 440, height: 760)
 
         MenuBarExtra("LumaAnchor", systemImage: model.isShowing ? "eyeglasses" : "eyeglasses.slash") {
-            MenuPanel(model: model)
+            MenuPanel(model: model, fixedHeight: 640)
         }
         .menuBarExtraStyle(.window)
 
