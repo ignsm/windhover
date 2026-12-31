@@ -61,6 +61,9 @@ extension AppModel {
         voice.onCommand = { [weak self] command in
             MainActor.assumeIsolated { self?.perform(command) }
         }
+        voice.onHeard = { [weak self] words in
+            MainActor.assumeIsolated { self?.voiceHeard = String(words.suffix(60)) }
+        }
         voice.onProblem = { [weak self] problem in
             MainActor.assumeIsolated { self?.voiceProblem = problem?.localizedDescription }
         }
@@ -85,5 +88,8 @@ extension AppModel {
         case .stop: if phase != .idle { stop() }
         case .start: if phase == .idle { Task { await start() } }
         }
+        let shown: [VoiceCommand: HotKeyAction] = [.recentre: .recentre, .zoomIn: .zoomIn, .zoomOut: .zoomOut,
+                                                   .toggleStabilization: .toggleStabilization]
+        if let action = shown[command] { presenter?.flash(confirmation(for: action)) }
     }
 }

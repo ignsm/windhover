@@ -35,6 +35,7 @@ final class AppModel {
     var canRescueWindows = WindowRescue.isAllowed
     var calibration = CalibrationState.idle
     var voiceProblem: String?
+    var voiceHeard = ""
 
     @ObservationIgnored let tracker = HeadTracker()
     @ObservationIgnored let trackerQueue = DispatchQueue(label: "lumaanchor.tracker")

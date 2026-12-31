@@ -34,6 +34,11 @@ struct VoiceSection: View {
             if let problem = model.voiceProblem {
                 Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
+            if model.settings.voiceEnabled {
+                LabeledContent("Heard just now") {
+                    Text(model.voiceHeard.isEmpty ? "Nothing yet" : model.voiceHeard).foregroundStyle(.secondary)
+                }
+            }
             ForEach(model.settings.voiceLanguage.examples, id: \.command) { example in
                 LabeledContent(title(example.command)) {
                     Text("“\(example.phrase)”").foregroundStyle(.secondary)
@@ -42,7 +47,7 @@ struct VoiceSection: View {
         } header: {
             Text("Voice commands")
         } footer: {
-            Text("Speech is recognised on this Mac and is not sent anywhere. Say the wake word first, then the command.")
+            Text("Speech is recognised on this Mac and is not sent anywhere. Say the wake word first, then the command, in the language chosen above.")
         }
     }
 

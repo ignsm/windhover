@@ -23,6 +23,8 @@ final class VoiceCommands {
     /// Both are called on the main thread.
     var onCommand: ((VoiceCommand) -> Void)?
     var onProblem: ((Problem?) -> Void)?
+    /// The latest words the recogniser made out, for checking that it hears at all.
+    var onHeard: ((String) -> Void)?
 
     private let engine = AVAudioEngine()
     private var recognizer: SFSpeechRecognizer?
@@ -99,6 +101,7 @@ final class VoiceCommands {
             DispatchQueue.main.async {
                 guard let self, current == self.generation else { return }
                 if let result {
+                    self.onHeard?(result.bestTranscription.formattedString)
                     self.parser.consume(result.bestTranscription.formattedString).forEach { self.onCommand?($0) }
                 }
                 if error != nil || result?.isFinal == true {
