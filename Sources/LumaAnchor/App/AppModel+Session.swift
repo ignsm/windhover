@@ -26,11 +26,12 @@ extension AppModel {
             let presenter = try makePresenter()
             try await openTracker()
             try await applyCapture()
+            await waitForTrackerToSettle()
             guard phase == .starting else { return }
+            recentre()
             presenter.show(on: screen, frameRate: settings.refreshRate)
             refreshDisplayInfo()
             setPhase(.showing)
-            recentreWhenSettled()
         } catch {
             teardownOutput()
             setPhase(.idle)
@@ -39,7 +40,24 @@ extension AppModel {
     }
 
     /// A freshly started tracker spends its first moments aligning to gravity, and a
-    /// centre taken then ends up off to one side. Recentres at once and again when the pose has settled.
+    /// centre taken then ends up off to one side. Waits until the reported orientation
+    /// stops drifting while the gyroscope says the head is still, three seconds at most.
+    private func waitForTrackerToSettle() async {
+        guard settings.trackingMode != .off, tracker.isOpen else { return }
+        var previous = tracker.sample(prediction: 0)?.pose.orientation
+        var calmChecks = 0
+        for _ in 0..<30 {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard phase == .starting, let current = tracker.sample(prediction: 0)?.pose.orientation else { return }
+            let drift = degrees(previous?.angle(to: current) ?? .pi)
+            let headMotion = degrees(Double(tracker.imuState().angularSpeed)) * 0.1
+            calmChecks = drift < headMotion + 0.05 ? calmChecks + 1 : 0
+            previous = current
+            if calmChecks >= 4 { return }
+        }
+    }
+
+    /// After the tracker is reopened while showing: recentre at once and again when it has settled.
     private func recentreWhenSettled() {
         recentre()
         Task {
