@@ -6,14 +6,10 @@ struct ScreenSection: View {
 
     var body: some View {
         PanelSection(title: "Screen") {
-            Picker("Screen", selection: $model.settings.fixedInRoom) {
-                Text("Fixed in the room").tag(true)
-                Text("Follows my head").tag(false)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            ChoiceBar(options: [(true, "Fixed in the room"), (false, "Follows my head")],
+                      selection: $model.settings.fixedInRoom)
             StackedRow(title: "Size", value: sizeValue) {
-                Slider(value: $model.settings.zoom, in: Settings.zoomRange, step: 0.01)
+                Slider(value: $model.settings.zoom, in: Settings.zoomRange)
                     .disabled(model.settings.magnifierOn)
                 HStack {
                     Text("Smaller looks farther away. 100% is the sharpest.")
@@ -21,6 +17,7 @@ struct ScreenSection: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("Fit Desktop", action: model.fitZoomToView)
+                        .controlSize(.large)
                         .disabled(!model.isShowing || model.settings.content != .desktop)
                         .help("Largest size at which the whole desktop is in view")
                 }
@@ -30,20 +27,13 @@ struct ScreenSection: View {
                           + "for the rest.",
                       isOn: $model.settings.magnifierOn)
             if model.settings.magnifierOn {
-                Picker("Close-up size", selection: $model.settings.magnifierZoom) {
-                    ForEach(Settings.magnifierSteps, id: \.self) { Text("\(Int($0 * 100))%").tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                ChoiceBar(options: Settings.magnifierSteps.map { ($0, "\(Int($0 * 100))%") },
+                          selection: $model.settings.magnifierZoom)
             }
             if model.settings.fixedInRoom {
                 StackedRow(title: "When I turn away") {
-                    Picker("When I turn away", selection: $model.settings.keepInView) {
-                        Text("Stay put").tag(false)
-                        Text("Come along").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                    ChoiceBar(options: [(false, "Stay put"), (true, "Come along")],
+                              selection: $model.settings.keepInView)
                     Text(model.settings.keepInView
                         ? "The screen stays in place until half of it is out of view, then follows."
                         : "The screen never moves; turn far enough and it is out of view.")
@@ -68,12 +58,9 @@ struct PictureSection: View {
     var body: some View {
         PanelSection(title: "Picture") {
             StackedRow(title: "Text") {
-                Picker("Text", selection: $model.settings.projection) {
-                    Text(ProjectionMode.flatPan.title).tag(ProjectionMode.flatPan)
-                    Text(ProjectionMode.perspective.title).tag(ProjectionMode.perspective)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                ChoiceBar(options: [(ProjectionMode.flatPan, ProjectionMode.flatPan.title),
+                                    (ProjectionMode.perspective, ProjectionMode.perspective.title)],
+                          selection: $model.settings.projection)
                 Text(model.settings.projection == .flatPan
                     ? "The screen always faces you; at rest every pixel is copied exactly."
                     : "The screen behaves like a real flat monitor, slightly softer away from its centre.")
@@ -82,7 +69,7 @@ struct PictureSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             StackedRow(title: "Sharpness", value: "\(Int((model.settings.sharpness * 100).rounded()))%") {
-                Slider(value: $model.settings.sharpness, in: 0...1, step: 0.05)
+                Slider(value: $model.settings.sharpness, in: 0...1)
             }
         }
     }
@@ -98,13 +85,11 @@ struct SteadinessSection: View {
                       caption: "Holds the screen still against small head tremor.",
                       isOn: $model.settings.stabilizationEnabled)
             if model.settings.stabilizationEnabled, model.settings.fixedInRoom {
-                Picker("Strength", selection: $model.settings.preset) {
-                    ForEach(StabilizationPreset.strengths) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                ChoiceBar(options: StabilizationPreset.strengths.map { ($0, $0.title) },
+                          selection: $model.settings.preset)
                 HStack(spacing: 12) {
                     Button("Tune to My Head…", action: model.calibrateStabilization)
+                        .controlSize(.large)
                         .disabled(!model.canCalibrate)
                     CalibrationStatus(model: model)
                 }

@@ -11,75 +11,79 @@ struct MenuPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            top.padding(24)
+            top.padding(.horizontal, 24).padding(.vertical, 20)
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 24) {
+                    notices
                     ScreenSection(model: model)
                     Divider()
                     PictureSection(model: model)
                     Divider()
                     SteadinessSection(model: model)
+                    Divider()
+                    footer
                 }
                 .padding(24)
             }
             .scrollIndicators(.visible)
-            Divider()
-            footer.padding(.horizontal, 24).padding(.vertical, 16)
         }
         .frame(width: 440)
         .frame(minHeight: 320, idealHeight: fixedHeight ?? 560, maxHeight: fixedHeight ?? .infinity)
     }
 
-    /// Status, Start and Recenter stay in place while the settings scroll.
+    /// Status, Start and Recenter stay in place while everything else scrolls.
     private var top: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 14) {
             header
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Button(action: model.toggleOutput) {
                     Text(startTitle).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(model.phase == .idle ? .accentColor : .red)
+                .buttonStyle(PanelButtonStyle(fill: model.phase == .idle ? .accentColor : .red))
                 .disabled(model.phase == .idle && !model.glassesConnected)
                 Button("Recenter  \(model.settings.combo(for: .recentre).label)", action: model.recentre)
+                    .buttonStyle(PanelButtonStyle())
                     .disabled(!model.isShowing || model.settings.trackingMode == .off)
-                    .help(model.settings.combo(for: .recentre).label)
             }
-            .controlSize(.large)
+        }
+    }
 
-            if model.phase == .idle, model.glassesConnected, !model.needsScreenPermission {
-                Text("Start turns mirroring off and puts the glasses to the right of the Mac display. "
-                    + "Stop puts everything back.")
+    @ViewBuilder private var notices: some View {
+        if model.phase == .idle, model.glassesConnected, !model.needsScreenPermission {
+            Text("Start turns mirroring off and makes the glasses a separate display. Stop puts everything back.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if model.isShowing, !model.canRescueWindows {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("A window that macOS opens on the glasses display is hidden behind the picture. "
+                    + "With the Accessibility permission LumaAnchor moves such windows back to the Mac display.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Button("Allow…", action: model.allowWindowRescue)
             }
-            if model.isShowing, !model.canRescueWindows {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("A window that macOS opens on the glasses display is hidden behind the picture. "
-                        + "With the Accessibility permission LumaAnchor moves such windows back to the Mac display.")
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Allow…", action: model.allowWindowRescue)
-                }
-            }
-            if model.needsScreenPermission {
-                permissionNotice
-            }
-            if let error = model.lastError {
-                Text(error)
-                    .font(.callout)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        }
+        if model.needsScreenPermission {
+            permissionNotice
+        }
+        if let error = model.lastError {
+            Text(error)
+                .font(.callout)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if model.phase == .idle || model.needsScreenPermission || model.lastError != nil
+            || (model.isShowing && !model.canRescueWindows) {
+            Divider()
         }
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("LumaAnchor").font(.headline)
+                Text(statusTitle).font(.title3.weight(.semibold))
                 Text(statusText).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
@@ -108,23 +112,22 @@ struct MenuPanel: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Button("Settings…") { open("settings") }
-                    .keyboardShortcut(",", modifiers: .command)
-                Button("Diagnostics…") { open("diagnostics") }
-                Spacer()
-            }
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
+            Button("Settings…") { open("settings") }
+                .keyboardShortcut(",", modifiers: .command)
+            Button("Diagnostics…") { open("diagnostics") }
+            Spacer()
+            Menu("More") {
                 Button("Reset to Defaults…") { confirmsReset = true }
-                    .confirmationDialog("Reset all settings?", isPresented: $confirmsReset) {
-                        Button("Reset", role: .destructive, action: model.resetToDefaults)
-                    } message: {
-                        Text("Size, stabilization tuning and shortcuts go back to their defaults.")
-                    }
-                Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
+                Button("Quit LumaAnchor") { NSApp.terminate(nil) }
             }
+            .fixedSize()
+        }
+        .controlSize(.large)
+        .confirmationDialog("Reset all settings?", isPresented: $confirmsReset) {
+            Button("Reset", role: .destructive, action: model.resetToDefaults)
+        } message: {
+            Text("Size, stabilization tuning and shortcuts go back to their defaults.")
         }
     }
 
@@ -137,16 +140,25 @@ struct MenuPanel: View {
         }
     }
 
+    private var statusTitle: String {
+        switch model.phase {
+        case .idle: model.glassesConnected ? "Luma Ultra connected" : "Glasses not connected"
+        case .starting: "Starting…"
+        case .showing: "Showing on Luma Ultra"
+        case .waitingForGlasses: "Glasses unplugged"
+        }
+    }
+
     private var statusText: String {
         switch model.phase {
-        case .waitingForGlasses: return "Glasses unplugged. The picture comes back when they return."
-        case .starting: return "Starting…"
+        case .idle: return model.glassesConnected ? "Ready to show the desktop" : "Plug the glasses into USB-C"
+        case .starting: return "Setting up the displays"
+        case .waitingForGlasses: return "The picture comes back when they return"
         case .showing:
             if model.settings.trackingMode == .sixDoF, !model.diagnostics.trackerStable {
-                return "Showing · still learning the room"
+                return "Still learning the room"
             }
-            return model.settings.stabilizationEnabled ? "Showing" : "Showing · stabilization off"
-        case .idle: return model.glassesConnected ? "Luma Ultra connected" : "Glasses not connected"
+            return model.settings.stabilizationEnabled ? "Stabilization on" : "Stabilization off"
         }
     }
 

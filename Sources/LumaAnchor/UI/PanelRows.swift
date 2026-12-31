@@ -6,9 +6,10 @@ struct PanelSection<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 20) {
+            Text(title.uppercased())
+                .font(.caption.weight(.semibold))
+                .kerning(0.4)
                 .foregroundStyle(.secondary)
             content
         }
