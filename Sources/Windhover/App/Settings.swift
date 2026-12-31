@@ -15,6 +15,7 @@ struct Settings: Codable, Equatable {
     var rollCompensation = false
     var keepInView = true
     var showSurroundings = false
+    var roomAfterHiddenShare = 0.35
     var leanIn = false {
         didSet { if fixedInRoom { trackingMode = leanIn ? .sixDoF : .threeDoF } }
     }
@@ -34,6 +35,7 @@ struct Settings: Codable, Equatable {
     var shortcuts: [String: KeyCombo] = [:]
 
     static let zoomRange = 0.25...1.0
+    static let roomAfterRange = 0.1...0.65
     static let maximumScreenCount = 1 + VirtualDisplays.maximumCount
     static let magnifierSteps = [1.25, 1.5, 1.75, 2.0]
     static let magnifierRange = 1.25...2.0
@@ -70,6 +72,10 @@ struct Settings: Codable, Equatable {
     }
 
     var screenSlots: [Int] { ScreenArc.slots(count: screenCount, mainIndex: mainScreenIndex) }
+
+    var roomThreshold: Double {
+        keepInView ? min(roomAfterHiddenShare, SceneGeometry.latestRoomThresholdOnLeash) : roomAfterHiddenShare
+    }
 
     var showsRoom: Bool { showSurroundings && fixedInRoom }
 
@@ -136,6 +142,8 @@ struct Settings: Codable, Equatable {
         voiceHoldToTalk = value(.voiceHoldToTalk, d.voiceHoldToTalk)
         keepInView = value(.keepInView, d.keepInView)
         showSurroundings = value(.showSurroundings, d.showSurroundings)
+        roomAfterHiddenShare = min(max(value(.roomAfterHiddenShare, d.roomAfterHiddenShare), Self.roomAfterRange.lowerBound),
+                                   Self.roomAfterRange.upperBound)
         magnifierOn = value(.magnifierOn, d.magnifierOn)
         let stored = value(.magnifierZoom, d.magnifierZoom)
         magnifierZoom = Self.magnifierSteps.min { abs($0 - stored) < abs($1 - stored) } ?? d.magnifierZoom

@@ -61,6 +61,13 @@ enum SceneGeometry {
     }
 
     static let leashVisibleShare = 0.4
+    static let roomFadeShare = 0.15
+    static let latestRoomThresholdOnLeash = 1 - leashVisibleShare - roomFadeShare
+
+    static func roomOpacity(visibleShare: Double, threshold: Double) -> Double {
+        let away = min(max((1 - visibleShare - threshold) / roomFadeShare, 0), 1)
+        return away * away * (3 - 2 * away)
+    }
 
     static func leashed(anchor: Pose, head: Pose, layout: SceneLayout) -> Pose {
         let half = layout.pointSize * layout.zoom / 2

@@ -117,8 +117,7 @@ struct FramePipeline {
             SceneGeometry.projectedCentre(head: pose, anchor: screen, layout: layout)
                 .map { SceneGeometry.visibleShare(centre: $0, layout: layout) }
         }.max() ?? 0
-        let away = min(max((0.8 - share) / 0.25, 0), 1)
-        result.turnedAway = away * away * (3 - 2 * away)
+        result.turnedAway = SceneGeometry.roomOpacity(visibleShare: share, threshold: settings.roomThreshold)
 
         let still = result.stabilizer.isResting || result.isFrozen
         if snapTargets.count != layouts.count { snapTargets = Array(repeating: nil, count: layouts.count) }
