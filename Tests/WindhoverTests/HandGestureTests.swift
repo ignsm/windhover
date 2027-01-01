@@ -62,7 +62,8 @@ final class HandGestureTests: XCTestCase {
         }
         let events = run(&gestures, frames)
         XCTAssertEqual(events.first, .resizeBegan)
-        guard case .resize(let scale)? = events.last else { return XCTFail("no resize") }
+        guard case .resize(let scale, let turn)? = events.last else { return XCTFail("no resize") }
+        XCTAssertEqual(turn, 0, accuracy: 0.001)
         XCTAssertEqual(scale, 0.4 / 0.2, accuracy: 0.05)
     }
 
@@ -130,6 +131,35 @@ final class HandGestureTests: XCTestCase {
     func testWaveSurvivesBlurredFramesAndAHalfClosedHand() {
         var gestures = HandGestures()
         let frames: [[Hand]] = (0..<8).map { $0 % 3 == 1 ? [] : [hand(at: SIMD2(0.7 - Double($0) * 0.05, 0.3), pinched: false)] }
+        XCTAssertEqual(run(&gestures, frames), [.swipe(-1)])
+    }
+
+    func testRaisingOneHandAndLoweringTheOtherTurnsTheScreen() {
+        var gestures = HandGestures()
+        let frames = (0..<8).map { index -> [Hand] in
+            let lift = Double(max(index - 2, 0)) * 0.02
+            return [hand(at: SIMD2(0.4, 0.3 + lift), pinched: true), hand(at: SIMD2(0.6, 0.3 - lift), pinched: true)]
+        }
+        guard case .resize(_, let turn)? = run(&gestures, frames).last else { return XCTFail("no resize") }
+        XCTAssertEqual(turn, -atan2(0.2, 0.2), accuracy: 0.05)
+    }
+
+    func testPinchInTheMiddleDraggedSidewaysZoomsThePage() {
+        var gestures = HandGestures()
+        let drag = (0..<12).map { [hand(at: SIMD2(0.45 + Double(max($0 - 2, 0)) * 0.02, 0.3), pinched: true)] }
+        let steps = run(&gestures, drag).reduce(0) { total, event in
+            if case .pageZoom(let step) = event { return total + step }
+            if case .scroll = event { XCTFail("scrolled") }
+            return total
+        }
+        XCTAssertEqual(steps, 2)
+    }
+
+    func testBackAndForthWaveThatDipsStillCounts() {
+        var gestures = HandGestures()
+        let places: [SIMD2<Double>?] = [SIMD2(0.43, 0.27), SIMD2(0.46, 0.27), SIMD2(0.5, 0.25), SIMD2(0.56, 0.24), nil, nil,
+                                        SIMD2(0.28, 0.39), SIMD2(0.29, 0.39)]
+        let frames = places.map { $0.map { [hand(at: $0, pinched: false, size: 0.1)] } ?? [] }
         XCTAssertEqual(run(&gestures, frames), [.swipe(-1)])
     }
 }

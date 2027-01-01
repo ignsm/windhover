@@ -4,33 +4,33 @@ import simd
 struct HandGestures {
     enum Event: Equatable {
         case levelBegan(GlassesLevel), levelStep(GlassesLevel, Int), levelEnded
-        case resizeBegan, resize(Double), resizeEnded
-        case scrollBegan, scroll(SIMD2<Double>), scrollEnded
+        case resizeBegan, resize(Double, turn: Double), resizeEnded
+        case scrollBegan, scroll(SIMD2<Double>), pageZoom(Int), scrollEnded
         case swipe(Int)
     }
 
-    static let smallestHand = 0.09
-    static let edgeShare = 0.3
+    static let smallestHand = 0.07
+    static let edgeShare = 0.38
     static let stepTravel = 0.045
-    static let swipeTravel = 0.22
-    static let swipeSeconds = 0.6
+    static let axisTravel = 0.03
+    static let zoomTravel = 0.07
     private static let tightPinch = 0.25
     private static let loosePinch = 0.45
     private static let framesToBegin = 3
-    private static let largestJump = 0.4
 
     private enum Mode: Equatable {
         case idle
         case level(GlassesLevel, anchor: Double, at: SIMD2<Double>)
-        case resize(startGap: Double)
-        case scroll(at: SIMD2<Double>)
+        case resize(startGap: Double, startAngle: Double)
+        case scroll(at: SIMD2<Double>, anchor: SIMD2<Double>, axis: Axis)
     }
+
+    private enum Axis { case undecided, vertical, horizontal }
 
     private var mode = Mode.idle
     private var candidate: (mode: Mode, count: Int)?
     private var lastSeen = 0.0
-    private var trail: [(time: Double, centre: SIMD2<Double>)] = []
-    private var quietUntil = 0.0
+    private var wave = WaveDetector()
     private var waitsForRelease = false
 
     mutating func update(hands: [Hand], time: Double, headIsTurning: Bool = false) -> [Event] {
@@ -46,19 +46,23 @@ struct HandGestures {
             return begin(pinching: tight, near: near, time: time, headIsTurning: headIsTurning)
         case .level(let kind, let anchor, let place):
             return adjust(kind, anchor, place, tight: tight, held: held, time: time, headIsTurning: headIsTurning)
-        case .resize(let startGap):
-            return resize(startGap, held, time)
-        case .scroll(let place):
-            return scroll(place, tight: tight, held: held, time: time, headIsTurning: headIsTurning)
+        case .resize(let startGap, let startAngle):
+            return resize(startGap, startAngle, held, time)
+        case .scroll(let place, let anchor, let axis):
+            return scroll(place, anchor, axis, tight: tight, held: held, time: time, headIsTurning: headIsTurning)
         }
     }
 
     private mutating func begin(pinching: [Hand], near: [Hand], time: Double, headIsTurning: Bool) -> [Event] {
         guard let wanted = Self.mode(for: pinching) else {
             candidate = nil
-            return headIsTurning ? forgetSwipe() : swipe(near: near, time: time)
+            guard !headIsTurning else {
+                wave.forget()
+                return []
+            }
+            return wave.update(near: near, time: time).map { [.swipe($0)] } ?? []
         }
-        trail = []
+        wave.forget()
         guard isSteady(wanted) else { return [] }
         mode = wanted
         lastSeen = time
@@ -83,6 +87,7 @@ struct HandGestures {
         guard let hand = nearest(held, to: place) else {
             guard time - lastSeen > 0.25 else { return [] }
             mode = .idle
+            wave.rest(until: time + 0.5)
             return [.levelEnded]
         }
         lastSeen = time
@@ -92,18 +97,42 @@ struct HandGestures {
         return steps == 0 ? [] : [.levelStep(level, steps)]
     }
 
-    private mutating func scroll(_ place: SIMD2<Double>, tight: [Hand], held: [Hand], time: Double,
-                                 headIsTurning: Bool) -> [Event] {
+    private mutating func scroll(_ place: SIMD2<Double>, _ anchor: SIMD2<Double>, _ axis: Axis, tight: [Hand],
+                                 held: [Hand], time: Double, headIsTurning: Bool) -> [Event] {
         if secondHandJoined(tight, time) { return [.scrollEnded, .resizeBegan] }
         guard let hand = nearest(held, to: place) else {
             guard time - lastSeen > 0.25 else { return [] }
             mode = .idle
+            wave.rest(until: time + 0.5)
             return [.scrollEnded]
         }
         lastSeen = time
-        let travel = hand.pinchPoint - place
-        mode = .scroll(at: hand.pinchPoint)
-        return headIsTurning || simd_length(travel) < 0.002 ? [] : [.scroll(travel)]
+        let point = hand.pinchPoint
+        guard !headIsTurning else {
+            mode = .scroll(at: point, anchor: point, axis: axis)
+            return []
+        }
+        switch axis {
+        case .undecided:
+            let moved = point - anchor
+            guard simd_length(moved) >= Self.axisTravel else {
+                mode = .scroll(at: point, anchor: anchor, axis: .undecided)
+                return []
+            }
+            let sideways = abs(moved.x) > abs(moved.y) * 1.5
+            mode = .scroll(at: point, anchor: point, axis: sideways ? .horizontal : .vertical)
+            return sideways ? [] : [.scroll(SIMD2(0, moved.y))]
+        case .vertical:
+            let travel = point.y - place.y
+            guard abs(travel) >= 0.002 else { return [] }
+            mode = .scroll(at: point, anchor: anchor, axis: .vertical)
+            return [.scroll(SIMD2(0, travel))]
+        case .horizontal:
+            let steps = Int((point.x - anchor.x) / Self.zoomTravel)
+            let moved = SIMD2(anchor.x + Double(steps) * Self.zoomTravel, anchor.y)
+            mode = .scroll(at: point, anchor: moved, axis: .horizontal)
+            return steps == 0 ? [] : [.pageZoom(steps)]
+        }
     }
 
     private mutating func secondHandJoined(_ tight: [Hand], _ time: Double) -> Bool {
@@ -121,46 +150,34 @@ struct HandGestures {
         hands.min { simd_distance($0.pinchPoint, place) < simd_distance($1.pinchPoint, place) }
     }
 
-    private mutating func resize(_ startGap: Double, _ held: [Hand], _ time: Double) -> [Event] {
+    private mutating func resize(_ startGap: Double, _ startAngle: Double, _ held: [Hand], _ time: Double) -> [Event] {
         guard held.count >= 2 else {
             guard time - lastSeen > 0.25 else { return [] }
             mode = .idle
             waitsForRelease = true
-            quietUntil = time + 0.6
+            wave.rest(until: time + 0.6)
             return [.resizeEnded]
         }
         lastSeen = time
-        return [.resize(simd_distance(held[0].pinchPoint, held[1].pinchPoint) / startGap)]
-    }
-
-    private mutating func forgetSwipe() -> [Event] {
-        trail = []
-        return []
-    }
-
-    private mutating func swipe(near: [Hand], time: Double) -> [Event] {
-        trail.removeAll { time - $0.time > Self.swipeSeconds }
-        guard time >= quietUntil, near.count <= 1, near.allSatisfy({ $0.pinchGap > 0.35 }) else { return forgetSwipe() }
-        guard let centre = near.first?.centre else { return [] }
-        if let last = trail.last, simd_distance(last.centre, centre) > Self.largestJump { trail = [] }
-        trail.append((time, centre))
-        guard let first = trail.first, trail.count >= 3 else { return [] }
-        let travel = centre - first.centre
-        guard abs(travel.x) >= Self.swipeTravel, abs(travel.y) < abs(travel.x) / 2 else { return [] }
-        trail = []
-        quietUntil = time + 0.8
-        return [.swipe(travel.x < 0 ? -1 : 1)]
+        let span = Self.span(held)
+        return [.resize(span.gap / startGap, turn: span.angle - startAngle)]
     }
 
     private static func mode(for pinching: [Hand]) -> Mode? {
         if pinching.count >= 2 {
-            let gap = simd_distance(pinching[0].pinchPoint, pinching[1].pinchPoint)
-            return gap > 0.05 ? .resize(startGap: gap) : nil
+            let span = span(pinching)
+            return span.gap > 0.05 ? .resize(startGap: span.gap, startAngle: span.angle) : nil
         }
         guard let point = pinching.first?.pinchPoint else { return nil }
         if point.x < edgeShare { return .level(.brightness, anchor: point.y, at: point) }
         if point.x > 1 - edgeShare { return .level(.volume, anchor: point.y, at: point) }
-        return .scroll(at: point)
+        return .scroll(at: point, anchor: point, axis: .undecided)
+    }
+
+    private static func span(_ hands: [Hand]) -> (gap: Double, angle: Double) {
+        let pair = [hands[0].pinchPoint, hands[1].pinchPoint].sorted { $0.x < $1.x }
+        let line = pair[1] - pair[0]
+        return (simd_length(line), atan2(line.y, line.x))
     }
 
     private static func sameKind(_ one: Mode, _ other: Mode) -> Bool {

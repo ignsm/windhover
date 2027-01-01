@@ -13,6 +13,8 @@ final class HandMask {
     private let region: CanvasTexture
     private var people: [MTLTexture] = []
     private var front = 0
+    private var lastHands = 0.0
+    private static let holdSeconds = 0.5
     private let shown = OSAllocatedUnfairLock<Cutout?>(uncheckedState: nil)
 
     init?(device: MTLDevice) {
@@ -27,10 +29,14 @@ final class HandMask {
         shown.withLockUnchecked { $0 = nil }
     }
 
-    func draw(hands: [Hand], heightShare: Double, person: CVPixelBuffer?, picture: SurfaceFrame?) {
+    func draw(hands: [Hand], heightShare: Double, person: CVPixelBuffer?, picture: SurfaceFrame?, time: Double) {
         let near = hands.filter { $0.size >= HandGestures.smallestHand }
-        guard !near.isEmpty, let person, let picture, let mask = upload(person) else { return clear() }
-        region.redraw { Self.draw(near, heightShare: heightShare, on: $0) }
+        guard !near.isEmpty || time - lastHands < Self.holdSeconds, let person, let picture,
+              let mask = upload(person) else { return clear() }
+        if !near.isEmpty {
+            lastHands = time
+            region.redraw { Self.draw(near, heightShare: heightShare, on: $0) }
+        }
         let cutout = Cutout(region: region.texture, person: mask, picture: picture)
         shown.withLockUnchecked { $0 = cutout }
     }
