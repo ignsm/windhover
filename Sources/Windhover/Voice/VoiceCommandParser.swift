@@ -82,12 +82,11 @@ struct VoiceCommandParser {
             let end = index + 1 < wakes.count ? wakes[index + 1].lowerBound : text.endIndex
             let tail = text[wake.upperBound..<end]
             guard let found = command(in: tail) else { break }
-            let mayContinue = index == wakes.count - 1 && found.endsTheTail && Self.openers.contains(found.command)
-            if !settled, mayContinue {
+            if !settled, index == wakes.count - 1, Self.openers.contains(found) {
                 isHolding = true
                 break
             }
-            let command = recordingCommand(in: tail, verb: found.command) ?? found.command
+            let command = found
             commands.append(command)
             handledWakeWords = index + 1
             handledText = String(text[..<end])
@@ -117,26 +116,28 @@ struct VoiceCommandParser {
 
     private static let openers: Set<AppCommand> = [.start, .stop]
 
-    private func recordingCommand(in tail: Substring, verb: AppCommand) -> AppCommand? {
+    private func command(in tail: Substring) -> AppCommand? {
         let window = tail.prefix(40)
-        let words = language.phrases.first { $0.command == .toggleRecording }?.words ?? []
-        guard words.contains(where: { window.contains($0) }) else { return nil }
-        return verb == .stop ? .stopRecording : (verb == .start ? .startRecording : .toggleRecording)
-    }
-
-    private func command(in tail: Substring) -> (command: AppCommand, endsTheTail: Bool)? {
-        let window = tail.prefix(40)
-        var best: (range: Range<Substring.Index>, command: AppCommand)?
+        var verb: (range: Range<Substring.Index>, command: AppCommand)?
+        var namesRecording = false
         for entry in language.phrases {
             for word in entry.words {
                 guard let range = window.range(of: word) else { continue }
-                let earlier = best.map { range.lowerBound < $0.range.lowerBound } ?? true
-                let longer = best.map { range.lowerBound == $0.range.lowerBound && range.upperBound > $0.range.upperBound }
-                if earlier || longer == true { best = (range, entry.command) }
+                guard entry.command != .toggleRecording else {
+                    namesRecording = true
+                    continue
+                }
+                let earlier = verb.map { range.lowerBound < $0.range.lowerBound } ?? true
+                let longer = verb.map { range.lowerBound == $0.range.lowerBound && range.upperBound > $0.range.upperBound }
+                if earlier || longer == true { verb = (range, entry.command) }
             }
         }
-        return best.map {
-            ($0.command, window[$0.range.upperBound...].allSatisfy { !$0.isLetter })
+        guard namesRecording else { return verb?.command }
+        switch verb?.command {
+        case .stop: return .stopRecording
+        case .start: return .startRecording
+        case nil: return .toggleRecording
+        case let other: return other
         }
     }
 }

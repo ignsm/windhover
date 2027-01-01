@@ -2,20 +2,28 @@ import Foundation
 
 extension AppModel {
     func glassesChanged(_ product: Int?) {
+        let wasConnected = glassesConnected
         glassesProductID = product
+        if product == nil { glassesLeftAt = Date() }
         if product == nil, phase == .showing || phase == .starting {
             teardownOutput()
             setPhase(.waitingForGlasses)
         } else if product != nil, phase == .waitingForGlasses {
             Task { await resumeAfterReconnect() }
-        } else if product != nil, phase == .idle, settings.startsWhenConnected {
-            Task { await startWhenTheGlassesDisplayAppears() }
+        } else if product != nil, !wasConnected, phase == .idle, settings.startsWhenConnected {
+            let away = glassesLeftAt.map { Date().timeIntervalSince($0) } ?? .infinity
+            guard !stoppedByOwner || away >= Self.reconnectPause else { return }
+            stoppedByOwner = false
+            autoStart?.cancel()
+            autoStart = Task { await startWhenTheGlassesDisplayAppears() }
         }
     }
 
+    private static let reconnectPause = 3.0
+
     private func startWhenTheGlassesDisplayAppears() async {
         for _ in 0..<30 {
-            guard phase == .idle, glassesConnected, settings.startsWhenConnected else { return }
+            guard !Task.isCancelled, phase == .idle, glassesConnected, settings.startsWhenConnected else { return }
             if GlassesDisplay.find() != nil {
                 await start()
                 return

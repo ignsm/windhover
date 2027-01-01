@@ -7,15 +7,21 @@ extension AppModel {
     }
 
     func toggleRecording() {
-        setRecording(!(presenter?.recorder?.isRecording ?? false))
+        setRecording(recordingStart == nil && !(presenter?.recorder?.isRecording ?? false))
     }
 
     func setRecording(_ on: Bool) {
-        guard let presenter, let recorder = activeRecorder, recorder.isRecording != on else { return }
+        if on, recordingStart != nil { return }
+        recordingStart?.cancel()
+        recordingStart = nil
+        guard let recorder = activeRecorder, recorder.isRecording != on else { return }
         guard on else { return recorder.stopRecording() }
         guard settings.recordsVoice else { return startRecording(withSound: false) }
-        Task {
+        let mine = session
+        recordingStart = Task {
             let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+            guard !Task.isCancelled, mine == session else { return }
+            recordingStart = nil
             startRecording(withSound: allowed)
         }
     }
@@ -24,9 +30,9 @@ extension AppModel {
         guard let presenter, let recorder = activeRecorder, !recorder.isRecording else { return }
         do {
             let size = presenter.pixelSize
-            try recorder.startRecording(width: size.width, height: size.height, withSound: withSound)
+            let hasSound = try recorder.startRecording(width: size.width, height: size.height, withSound: withSound)
             isRecording = true
-            presenter.flash(withSound ? "Recording with microphone" : "Recording without sound")
+            presenter.flash(hasSound ? "Recording with microphone" : "Recording without sound")
         } catch {
             presenter.flash(error.localizedDescription)
         }
