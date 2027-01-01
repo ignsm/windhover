@@ -177,19 +177,17 @@ Off by default; turn it on in the **Hands** section. The camera in the glasses l
 
 **Show my hands over the screen** cuts the hands out of the camera picture and draws them on top of the screen. The outline comes from person segmentation near the tracked joints; it is a little late and shifted for things close to the face.
 
-**Control with hand gestures** reacts to a pinch, thumb and index finger together, made with the hand raised in front of the glasses:
+**Control with hand gestures** makes the hands work like a touchscreen. Pinch thumb and index finger together with the hand raised in front of the glasses; a ring shows where the pinch will land.
 
 | Gesture | Action |
 |---|---|
-| Pinch near the left edge, move up or down | Brightness of the glasses |
-| Pinch near the right edge, move up or down | Volume of the glasses |
-| Pinch in the middle, drag up or down | Scroll what is under the pointer |
-| Pinch in the middle, drag right or left | Zoom the page in or out (⌘+ and ⌘−) |
-| Pinch with both hands, pull apart or together | Screen size |
-| Pinch with both hands, raise one and lower the other | Tilt of the screen |
-| Wave a hand left or right | Next screen; with one screen, the next space or full-screen app on the Mac |
+| Pinch and let go | Click what is under the ring. Twice for a double click |
+| Pinch and move straight away | Scroll what is under the ring |
+| Pinch, hold still until the ring turns blue, then move | Drag |
+| Pinch with both hands, pull apart or together | Zoom what is between the hands |
+| Wave an open hand left or right | Next screen; with one screen, the next space or full-screen app on the Mac |
 
-Brightness, volume and the wave need the screen fixed in the room. Gestures wait while you turn your head, and hands that look small to the camera, such as people further away, are ignored.
+Gestures need the hand model, a 7.8 MB download the app offers when you turn them on. It is kept in `~/Library/Application Support/Windhover` and can be removed in the same place. Clicking, scrolling and switching spaces need Accessibility access. Gestures wait while you turn your head, and hands that look small to the camera, such as people further away, are ignored.
 
 ## SDK and firmware notes
 
@@ -227,4 +225,4 @@ Tools/probe/               stand-alone SDK probe used during bring-up; the proje
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The VITURE SDK is not part of this repository and is licensed separately by VITURE. The hand models in `Resources/HandModels` come from Google MediaPipe, converted to Core ML, under the [Apache License 2.0](Resources/HandModels/MediaPipe-LICENSE.txt).
+MIT, see [LICENSE](LICENSE). The VITURE SDK is not part of this repository and is licensed separately by VITURE. The hand models the app downloads come from Google MediaPipe, converted to Core ML, under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).

@@ -13,6 +13,9 @@ struct HandsPane: View {
                 Text("Control with hand gestures")
                 Text("Touch thumb and index finger together to pinch.")
             }
+            if model.settings.handGestures {
+                HandModelRow(store: model.handModels)
+            }
             if model.settings.usesHands {
                 LabeledContent("The camera sees", value: seen)
             }
@@ -22,7 +25,7 @@ struct HandsPane: View {
         } footer: {
             Text("Uses the camera in the glasses. Raise a hand in front of them so the camera can see it.")
         }
-        if model.settings.handGestures {
+        if model.settings.handGestures, model.handModels.state == .ready {
             Section("Gestures") {
                 GestureRow(symbol: "hand.point.up.left", title: "Click",
                            how: "Pinch on the thing you see under your fingers and let go. Twice for a double click")

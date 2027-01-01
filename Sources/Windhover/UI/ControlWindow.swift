@@ -40,7 +40,6 @@ struct ControlWindow: View {
                 NoticesSection(model: model, showsStartHint: pane == .screen)
                 switch pane {
                 case .screen: ScreenPane(model: model)
-                case .picture: PicturePane(model: model)
                 case .steadiness: SteadinessPane(model: model)
                 case .room: RoomPane(model: model)
                 case .hands: HandsPane(model: model)

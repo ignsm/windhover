@@ -31,6 +31,13 @@ final class HandTracker {
     let dump = CameraDump()
     private var landmarker: HandLandmarker?
     private var triedLandmarker = false
+
+    func modelsChanged() {
+        queue.async { [self] in
+            landmarker = nil
+            triedLandmarker = false
+        }
+    }
     private let queue = DispatchQueue(label: "windhover.hands", qos: .userInitiated)
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -89,11 +96,7 @@ final class HandTracker {
             let tall = Double(CVPixelBufferGetHeight(picture)) / Double(max(CVPixelBufferGetWidth(picture), 1))
             if !triedLandmarker {
                 triedLandmarker = true
-                do {
-                    landmarker = try HandLandmarker()
-                } catch {
-                    NSLog("Windhover: hand landmark models did not load (%@), using Vision", "\(error)")
-                }
+                landmarker = HandModelStore.isInstalled ? try? HandLandmarker() : nil
             }
             var hands: [Hand] = []
             var blobs: [SIMD2<Double>] = []

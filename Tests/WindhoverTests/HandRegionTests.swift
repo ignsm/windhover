@@ -69,7 +69,8 @@ final class HandRegionTests: XCTestCase {
         XCTAssertEqual(HandDuplicates.removed(from: [hand, near, far], pictureSize: SIMD2(1000, 1000)), [hand, far])
     }
 
-    func testBundledModelsRunAndFindNoHandInABlackPicture() throws {
+    func testInstalledModelsRunAndFindNoHandInABlackPicture() throws {
+        try XCTSkipUnless(HandModelStore.isInstalled, "the hand models are not downloaded on this Mac")
         var picture: CVPixelBuffer?
         CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_32BGRA, nil, &picture)
         let black = try XCTUnwrap(picture)

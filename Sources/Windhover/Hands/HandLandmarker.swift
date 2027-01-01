@@ -14,8 +14,7 @@ final class HandLandmarker {
     private var regions: [HandRegion] = []
     private var lastTime = -Double.infinity
 
-    init(folder: URL? = Bundle.main.resourceURL) throws {
-        guard let folder else { throw HandModel.Failure.missing("Resources") }
+    init(folder: URL = HandModelStore.folder) throws {
         detector = try PalmDetector(folder: folder, smallestScore: Self.smallestPalmScore)
         model = try LandmarkModel(folder: folder)
     }

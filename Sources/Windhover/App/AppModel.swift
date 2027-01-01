@@ -42,6 +42,7 @@ final class AppModel {
     @ObservationIgnored var camera: GlassesCamera?
     @ObservationIgnored var handTracker: HandTracker?
     @ObservationIgnored var hands = HandSession()
+    let handModels = HandModelStore()
     @ObservationIgnored var focusSlot = 0
     @ObservationIgnored var presenter: GlassesPresenter?
     @ObservationIgnored var session = 0

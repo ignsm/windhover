@@ -5,6 +5,13 @@ extension AppModel {
     private static let aimGap = 1.6
 
     func syncHands() {
+        if handModels.onChange == nil {
+            handModels.onChange = { [weak self] in
+                self?.handTracker?.modelsChanged()
+                self?.syncHands()
+            }
+        }
+        if settings.handGestures, handModels.state == .missing { handModels.download() }
         guard let camera, let presenter else { return }
         if handTracker == nil {
             let tracker = HandTracker()
@@ -20,7 +27,7 @@ extension AppModel {
         }
         let wanted = isShowing && settings.usesHands
         handTracker?.set(isOn: wanted, cutsOut: settings.showHands)
-        if !wanted || !settings.handGestures { endHandGesture() }
+        if !wanted || !settings.handGestures || handModels.state != .ready { endHandGesture() }
         guard !wanted else { return }
         handTracker?.afterPendingLooks { [weak presenter] in presenter?.handMask?.clear() }
         handsInView = nil
@@ -59,7 +66,7 @@ extension AppModel {
         }
         hands.heightShare = look.heightShare
         let headSpeed = tracker.isOpen ? tracker.imuState().angularSpeed : 0
-        let isLive = isShowing && settings.handGestures && handTracker?.isOn == true
+        let isLive = isShowing && settings.handGestures && handTracker?.isOn == true && handModels.state == .ready
         let events = isLive ? hands.gestures.update(hands: look.hands, blobs: look.blobs, time: look.time,
                                                     headIsTurning: headSpeed > Self.turningHead) : []
         hands.log.note(time: look.time, headSpeed: headSpeed, hands: look.hands, blobs: look.blobs, events: events,

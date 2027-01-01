@@ -24,7 +24,6 @@ targets:
       - Sources/Bridge
       - path: Resources/AppIcon.icns
         buildPhase: resources
-      - path: Resources/HandModels
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.windhover.Windhover
