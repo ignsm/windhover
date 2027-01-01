@@ -1,7 +1,8 @@
 import AppKit
 
 extension AppModel {
-    private static let doubleClickSeconds = 0.6
+    private static let doubleClickSeconds = 0.5
+    private static let dragSlack = 14.0
     private static let bounceSeconds = 0.25
     private static let doubleClickDistance = 40.0
 
@@ -26,7 +27,8 @@ extension AppModel {
     func endDrag() {
         guard let point = hands.dragPoint else { return }
         hands.dragPoint = nil
-        mouse(.leftMouseUp, at: point)
+        mouse(.leftMouseUp, at: hands.dragStart ?? point)
+        hands.dragStart = nil
     }
 
     private func desktopPoint(_ place: SIMD2<Double>) -> CGPoint? {
@@ -51,12 +53,17 @@ extension AppModel {
     private func beginDrag(at place: SIMD2<Double>) {
         guard canSendInput("Dragging"), let point = desktopPoint(place) else { return }
         hands.dragPoint = point
+        hands.dragStart = point
         mouse(.mouseMoved, at: point)
         mouse(.leftMouseDown, at: point)
     }
 
     private func drag(to place: SIMD2<Double>) {
         guard hands.dragPoint != nil, let point = desktopPoint(place) else { return }
+        if let start = hands.dragStart {
+            guard hypot(point.x - start.x, point.y - start.y) > Self.dragSlack else { return }
+            hands.dragStart = nil
+        }
         hands.dragPoint = point
         mouse(.leftMouseDragged, at: point)
     }

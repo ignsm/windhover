@@ -66,7 +66,7 @@ extension AppModel {
         let aiming = look.hands.filter { $0.size >= HandGestures.smallestHand && $0.pinchGap < Self.aimGap }
         let aim = isLive && aiming.count == 1 ? aiming.first : nil
         presenter?.aimMark?.show(aim.map {
-            AimMark.Aim(place: cameraPlace($0.pinchPoint), heightShare: look.heightShare, stage: hands.gestures.stage)
+            AimMark.Aim(place: cameraPlace($0.pinchPoint + hands.gestures.markOffset), heightShare: look.heightShare, stage: hands.gestures.stage)
         })
     }
 
