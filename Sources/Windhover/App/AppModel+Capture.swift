@@ -9,7 +9,8 @@ extension AppModel {
             for capture in [capture] + extraCaptures { await capture.stop() }
             return
         }
-        guard let glasses = GlassesDisplay.find(), let source = GlassesDisplay.sourceDisplay(excluding: glasses) else {
+        guard let glasses = GlassesDisplay.find(),
+              let source = virtualDisplays.mainID ?? GlassesDisplay.sourceDisplay(excluding: glasses) else {
             throw DisplayError.sourceDisplayMissing
         }
         let plan = settings.capturePlan

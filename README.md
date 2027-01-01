@@ -134,6 +134,8 @@ Only Screen Recording is required.
 
 **Screens** in the Screen section adds one or two screens beside the main one. They appear in System Settings → Displays for as long as Windhover is showing, and windows are dragged onto them like onto any monitor. Turn your head to look at a neighbour; Recenter puts the main screen in front of you. Drag the main screen in the small arrangement under **Screens** to put it on the left, in the middle or on the right.
 
+The main screen can be a copy of the Mac display or a **separate screen**: a second display that macOS places above the Mac's own. A separate screen has the same pixels as the glasses, 1920 × 1200 at full size, so text is shown without rescaling; a smaller size lowers its resolution instead of shrinking the picture.
+
 The extra screens are made through a CoreGraphics interface that Apple does not document. If a macOS update removes it, the Screens control disappears and the app keeps working with one screen. `--selftest` reports whether the interface is present.
 
 ## Stabilisation

@@ -28,35 +28,21 @@ struct ScreenPane: View {
             }
         }
 
-        if VirtualDisplays.isAvailable {
-            Section {
-                Picker("How many", selection: $model.settings.screenCount) {
-                    ForEach(1...Settings.maximumScreenCount, id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.segmented)
-                if model.settings.screenCount > 1 {
-                    ScreenArrangement(mainIndex: $model.settings.mainScreenIndex, count: model.settings.screenCount)
-                }
-            } header: {
-                Text("Screens")
-            } footer: {
-                Text(model.settings.screenCount > 1
-                    ? "Drag the main screen to where it should stand. Recenter puts it in front of you. "
-                        + "macOS treats the extra screens as real displays; they go away on Stop."
-                    : "Extra screens stand beside this one in an arc. macOS treats them as real displays: "
-                        + "drag windows onto them. They go away on Stop.")
-            }
-        }
+        if VirtualDisplays.isAvailable { ScreensSection(model: model) }
 
         Section {
-            VStack(alignment: .leading, spacing: 6) {
-                LabeledContent("Screen size", value: sizeValue)
-                Slider(value: $model.settings.zoom, in: Settings.zoomRange)
-                    .disabled(model.settings.magnifierOn)
-            }
-            LabeledContent("Largest size with the whole desktop in view") {
-                Button("Fit Desktop", action: model.fitZoomToView)
-                    .disabled(!model.isShowing || model.settings.content != .desktop)
+            if model.settings.isSeparate {
+                SeparateSizeRow(model: model)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    LabeledContent("Screen size", value: sizeValue)
+                    Slider(value: $model.settings.zoom, in: Settings.zoomRange)
+                        .disabled(model.settings.magnifierOn)
+                }
+                LabeledContent("Largest size with the whole desktop in view") {
+                    Button("Fit Desktop", action: model.fitZoomToView)
+                        .disabled(!model.isShowing || model.settings.content != .desktop)
+                }
             }
             Toggle(isOn: $model.settings.magnifierOn) {
                 Text("Close-up  \(model.settings.shortcutLabel(for: .toggleMagnifier))")
@@ -71,7 +57,9 @@ struct ScreenPane: View {
         } header: {
             Text("Size")
         } footer: {
-            Text("Smaller looks farther away. 100% is the sharpest.")
+            Text(model.settings.isSeparate
+                ? "A smaller screen has fewer points: text keeps its size and stays sharp."
+                : "Smaller looks farther away. 100% is the sharpest.")
         }
 
         PictureSections(model: model)

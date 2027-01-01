@@ -37,7 +37,7 @@ final class AppModel {
     @ObservationIgnored let voice = VoiceCommands()
     @ObservationIgnored var capture: ScreenCapture?
     @ObservationIgnored var extraCaptures: [ScreenCapture] = []
-    @ObservationIgnored var arrangedSlots = [0]
+    @ObservationIgnored var arrangedPlan = Settings().displayPlan
     @ObservationIgnored let virtualDisplays = VirtualDisplays()
     @ObservationIgnored var camera: GlassesCamera?
     @ObservationIgnored var handTracker: HandTracker?

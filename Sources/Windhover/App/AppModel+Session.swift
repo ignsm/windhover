@@ -37,13 +37,11 @@ extension AppModel {
             throw DisplayError.sourceDisplayMissing
         }
         displaysArranged = true
-        let slots = settings.screenSlots
-        arrangedSlots = slots
+        arrangedPlan = settings.displayPlan
         try GlassesDisplay.stopMirroring(of: [glasses, source], allowed: settings.manageMirroring)
-        let extras = try await virtualDisplays.create(count: slots.count - 1, matching: source)
+        try await virtualDisplays.create(displayPlan(glasses: glasses, mac: source))
         try stillCurrent(mine)
-        try GlassesDisplay.arrange(glasses: glasses, source: source, extras: extras,
-                                   slots: slots, manageMirroring: settings.manageMirroring)
+        try arrangeDisplays(glasses: glasses, mac: source)
         let screen = try await waitForScreen(of: glasses, session: mine)
         try stillCurrent(mine)
         let presenter = try makePresenter()

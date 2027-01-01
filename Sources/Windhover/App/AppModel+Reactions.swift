@@ -40,7 +40,7 @@ extension AppModel {
             || settings.voiceHoldToTalk != old.voiceHoldToTalk
             || settings.voiceWakeWord != old.voiceWakeWord { syncVoice() }
         guard phase == .showing else { return }
-        if settings.screenSlots != old.screenSlots {
+        if settings.displayPlan != old.displayPlan {
             Task {
                 stop()
                 await start()
@@ -48,13 +48,14 @@ extension AppModel {
             return
         }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
+        if settings.isSeparate, settings.separateShare != old.separateShare { Task { await resizeSeparateScreens() } }
         if settings.capturePlan != old.capturePlan { Task { await syncCapture() } }
         if settings.usesCamera != old.usesCamera || settings.showHands != old.showHands
             || settings.handGestures != old.handGestures { syncCamera() }
     }
 
     func applySettingsChangedWhileStarting() async {
-        if settings.screenSlots != arrangedSlots {
+        if settings.displayPlan != arrangedPlan {
             Task {
                 stop()
                 await start()

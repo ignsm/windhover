@@ -4,6 +4,7 @@ struct Settings: Codable, Equatable {
     var zoom = 1.0
     var screenCount = 1
     var mainScreenPosition = MainScreenPosition.centre
+    var mainScreen = MainScreenSource.macCopy
     var magnifierOn = false
     var magnifierZoom = 1.5
     var trackingMode = TrackingMode.threeDoF
@@ -50,7 +51,7 @@ struct Settings: Codable, Equatable {
     static let magnifierRange = 1.25...2.0
     static let referenceDistance = 2.0
 
-    var effectiveZoom: Double { magnifierOn ? magnifierZoom : zoom }
+    var effectiveZoom: Double { magnifierOn ? magnifierZoom : (isSeparate ? 1 : zoom) }
 
     var distanceMetres: Double { Self.referenceDistance / effectiveZoom }
 
@@ -139,6 +140,7 @@ struct Settings: Codable, Equatable {
         zoom = min(max(value(.zoom, d.zoom), Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
         screenCount = min(max(value(.screenCount, d.screenCount), 1), Self.maximumScreenCount)
         mainScreenPosition = value(.mainScreenPosition, d.mainScreenPosition)
+        mainScreen = value(.mainScreen, d.mainScreen)
         trackingMode = value(.trackingMode, d.trackingMode)
         preset = value(.preset, d.preset)
         leanIn = value(.leanIn, trackingMode == .sixDoF)
