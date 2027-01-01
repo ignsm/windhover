@@ -5,6 +5,7 @@ struct RenderConfig: Equatable {
     var settings = Settings()
     var freezePose = false
     var recentreToken = 0
+    var focusSlot = 0
     var displaySize = SIMD2<Double>(1920, 1200)
     var blank = false
 }
@@ -63,6 +64,7 @@ struct FramePipeline {
         let layouts = screens.map { Self.layout(for: $0, config: config) }
         let layout = layouts[0]
         let slots = ScreenArc.slots(count: layouts.count, mainIndex: settings.mainScreenIndex)
+            .map { $0 - config.focusSlot }
         result.texelsPerPixel = 1 / layout.pixelsPerTexel
 
         let dt = min(max(timing.now - (lastTime ?? timing.now - 1.0 / 120), 1.0 / 480), 0.1)

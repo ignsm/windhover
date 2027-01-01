@@ -12,6 +12,7 @@ struct Uniforms {
     float monitorOpacity;
     int opaque;
     float4 backdropMap;
+    float handsOpacity;
 };
 
 struct VertexOut {
@@ -92,6 +93,7 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
                                 texture2d<float> source [[texture(0)]],
                                 texture2d<float> hud [[texture(1)]],
                                 texture2d<float> backdrop [[texture(2)]],
+                                texture2d<float> handMask [[texture(3)]],
                                 sampler linearSampler [[sampler(0)]],
                                 sampler mipSampler [[sampler(1)]]) {
     float2 pixel = in.position.xy;
@@ -145,6 +147,14 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
     if (u.backdropOpacity > 0.0 && covered < 1.0) {
         float2 uv = pixel / u.backdropMap.zw * u.backdropMap.xy + (1.0 - u.backdropMap.xy) * 0.5;
         color += backdrop.sample(linearSampler, uv, level(0)).rgb * (1.0 - covered) * u.backdropOpacity;
+    }
+
+    if (u.handsOpacity > 0.0) {
+        float2 uv = pixel / u.backdropMap.zw * u.backdropMap.xy + (1.0 - u.backdropMap.xy) * 0.5;
+        float hand = handMask.sample(linearSampler, uv, level(0)).r * u.handsOpacity;
+        if (hand > 0.0 && (u.opaque != 0 || covered > 0.0)) {
+            color = mix(color, backdrop.sample(linearSampler, uv, level(0)).rgb * max(covered, float(u.opaque != 0)), hand);
+        }
     }
 
     float alpha = u.opaque != 0 ? 1.0 : covered;

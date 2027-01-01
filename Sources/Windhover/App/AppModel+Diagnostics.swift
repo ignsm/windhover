@@ -20,6 +20,7 @@ extension AppModel {
         diagnostics = presenter.diagnostics
         gyroHistory = tracker.isOpen ? tracker.gyroHistory(count: 300) : []
         if settings.showHUD { presenter.updateHUD(lines: diagnostics.overlayLines) }
+        pollHands()
         pollCount += 1
         if pollCount % 5 == 1 {
             rescueWindows()

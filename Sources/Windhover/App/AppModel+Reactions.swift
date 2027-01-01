@@ -41,7 +41,7 @@ extension AppModel {
         }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
         if settings.capturePlan != old.capturePlan { Task { await syncCapture() } }
-        if settings.showsRoom != old.showsRoom { syncCamera() }
+        if settings.usesCamera != old.usesCamera || settings.usesHands != old.usesHands { syncCamera() }
     }
 
     func applySettingsChangedWhileStarting() async {

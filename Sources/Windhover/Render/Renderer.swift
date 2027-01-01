@@ -16,6 +16,7 @@ final class Renderer {
         var sharpness: Float = 0
         var backdrop: MTLTexture?
         var backdropOpacity: Float = 0
+        var handMask: MTLTexture?
     }
 
     private struct Uniforms {
@@ -29,9 +30,11 @@ final class Renderer {
         var monitorOpacity: Float = 1
         var opaque: Int32 = 1
         var backdropMap = SIMD4<Float>(1, 1, 1, 1)
+        var handsOpacity: Float = 0
     }
 
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
+    private static let handsOpacity: Float = 0.92
 
     let device: MTLDevice
     let commandQueue: MTLCommandQueue
@@ -106,6 +109,7 @@ final class Renderer {
         encoder.setRenderPipelineState(pipeline)
         encoder.setFragmentTexture(frame.hud ?? placeholder, index: 1)
         encoder.setFragmentTexture(frame.backdrop ?? placeholder, index: 2)
+        encoder.setFragmentTexture(frame.handMask ?? placeholder, index: 3)
         encoder.setFragmentSamplerState(linearSampler, index: 0)
         encoder.setFragmentSamplerState(mipSampler, index: 1)
         for (index, screen) in screens.enumerated() {
@@ -129,13 +133,14 @@ final class Renderer {
             uniforms.textureSize = SIMD2(Float(source.width), Float(source.height))
             uniforms.visible = screen.mapping.isVisible ? 1 : 0
         }
-        if let backdrop = frame.backdrop, frame.backdropOpacity > 0 {
+        if let backdrop = frame.backdrop, frame.backdropOpacity > 0 || frame.handMask != nil {
             let display = Float(target.width) / Float(target.height)
             let camera = Float(backdrop.width) / Float(backdrop.height)
             let share = camera > display ? SIMD2(display / camera, 1) : SIMD2(1, camera / display)
             uniforms.backdropOpacity = frame.backdropOpacity
             uniforms.monitorOpacity = 1 - 0.5 * frame.backdropOpacity
             uniforms.backdropMap = SIMD4(share.x, share.y, Float(target.width), Float(target.height))
+            uniforms.handsOpacity = frame.handMask == nil ? 0 : Self.handsOpacity
         }
         if let hud = frame.hud {
             uniforms.hudRect = SIMD4(frame.hudOrigin.x, frame.hudOrigin.y, Float(hud.width), Float(hud.height))

@@ -171,6 +171,23 @@ Off by default; turn them on in the **Voice** section. Recognition is on-device 
 
 By default the app listens all the time and acts only after the wake word. It can instead listen only while the talk shortcut is held; the wake word is then not needed.
 
+## Hands
+
+Off by default; turn it on in the **Hands** section. The camera in the glasses looks for your hands, on the Mac only.
+
+**Show my hands over the screen** cuts the hands out of the camera picture and draws them on top of the screen. The outline follows the finger joints, so it is soft, a little late, and shifted for things close to the face.
+
+**Control with hand gestures** reacts to a pinch, thumb and index finger together, made with the hand raised in front of the glasses:
+
+| Gesture | Action |
+|---|---|
+| Pinch near the left edge, move up or down | Brightness of the glasses |
+| Pinch near the right edge, move up or down | Volume of the glasses |
+| Pinch with both hands, pull apart or together | Screen size |
+| Wave an open hand left or right | Look at the next screen; Recenter returns to the main one |
+
+Brightness and volume need the screen fixed in the room. Hands that look small to the camera, such as people further away, are ignored.
+
 ## SDK and firmware notes
 
 Checked on a Luma Ultra with firmware `12.0.02.002_20260901` and SDK 2.4.3:

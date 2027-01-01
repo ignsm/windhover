@@ -15,6 +15,8 @@ struct Settings: Codable, Equatable {
     var rollCompensation = false
     var keepInView = true
     var showSurroundings = false
+    var showHands = false
+    var handGestures = false
     var roomAfterHiddenShare = 0.35
     var leanIn = false {
         didSet { if fixedInRoom { trackingMode = leanIn ? .sixDoF : .threeDoF } }
@@ -89,6 +91,8 @@ struct Settings: Codable, Equatable {
     }
 
     var showsRoom: Bool { showSurroundings && fixedInRoom }
+    var usesHands: Bool { showHands || handGestures }
+    var usesCamera: Bool { showsRoom || usesHands }
 
     struct CapturePlan: Equatable {
         var isDesktop: Bool
@@ -158,6 +162,8 @@ struct Settings: Codable, Equatable {
         voiceWakeWord = value(.voiceWakeWord, d.voiceWakeWord)
         keepInView = value(.keepInView, d.keepInView)
         showSurroundings = value(.showSurroundings, d.showSurroundings)
+        showHands = value(.showHands, d.showHands)
+        handGestures = value(.handGestures, d.handGestures)
         roomAfterHiddenShare = min(max(value(.roomAfterHiddenShare, d.roomAfterHiddenShare), Self.roomAfterRange.lowerBound),
                                    Self.roomAfterRange.upperBound)
         magnifierOn = value(.magnifierOn, d.magnifierOn)
