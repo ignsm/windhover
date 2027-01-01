@@ -36,7 +36,7 @@ struct HandsPane: View {
                 GestureRow(symbol: "arrow.up.left.and.arrow.down.right", title: "Screen size",
                            how: "Pinch with both hands and pull them apart or together")
                 GestureRow(symbol: "rotate.right", title: "Tilt",
-                           how: "Pinch with both hands, then raise one and lower the other")
+                           how: "Pinch with both hands, then raise one and lower the other. Level hands level the screen")
                 GestureRow(symbol: "hand.wave", title: "Next screen or space",
                            how: "Wave a hand left or right. With one screen it switches the space or full-screen app on the Mac")
             }

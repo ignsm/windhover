@@ -2,7 +2,9 @@ import AppKit
 
 extension AppModel {
     private static let scrollPixelsPerFrameWidth = 2600.0
-    private static let turnDeadZone = 4.0
+    private static let turnDeadZone = 5.0
+    private static let turnShare = 0.6
+    private static let turnSmoothing = 0.2
 
     func resize(by scale: Double, turn: Double) {
         guard scale.isFinite, turn.isFinite else { return }
@@ -15,12 +17,13 @@ extension AppModel {
                 presenter?.flash("Size \(Int((zoom * 100).rounded()))%")
             }
         }
-        let degrees = turn * 180 / .pi
+        let seen = turn * 180 / .pi
+        let degrees = hands.turnSmoothed.map { $0 + (seen - $0) * Self.turnSmoothing } ?? seen
+        hands.turnSmoothed = degrees
         let past = max(abs(degrees) - Self.turnDeadZone, 0) * (degrees < 0 ? -1 : 1)
-        guard let start = hands.tiltAtGrab, past != 0 || hands.tiltPreview != nil else { return }
         let range = Settings.tiltRange
-        let tilt = min(max(((start + past) * 2).rounded() / 2, range.lowerBound), range.upperBound)
-        guard tilt != hands.tiltPreview else { return }
+        let tilt = min(max((past * Self.turnShare * 10).rounded() / 10, range.lowerBound), range.upperBound)
+        guard hands.tiltAtGrab != nil, tilt != hands.tiltPreview ?? settings.tiltDegrees else { return }
         hands.tiltPreview = tilt
         pushConfig()
         presenter?.flash("Tilt \(tilt.formatted(.number.precision(.fractionLength(0...1))))°")
@@ -34,6 +37,7 @@ extension AppModel {
         hands.zoomPreview = nil
         hands.tiltAtGrab = nil
         hands.tiltPreview = nil
+        hands.turnSmoothed = nil
         if chosen.zoom != settings.zoom || chosen.tiltDegrees != settings.tiltDegrees {
             settings = chosen
         } else {
@@ -68,6 +72,7 @@ extension AppModel {
             return
         }
         guard canSendInput("Switching spaces") else { return }
+        presenter?.flash(direction < 0 ? "Next space" : "Previous space")
         press(direction < 0 ? 124 : 123, with: [.maskControl, .maskSecondaryFn, .maskNumericPad])
     }
 
