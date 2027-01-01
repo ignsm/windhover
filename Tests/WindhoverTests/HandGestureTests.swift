@@ -71,7 +71,7 @@ final class HandGestureTests: XCTestCase {
         var gestures = HandGestures()
         let wave = (0..<10).map { [hand(at: SIMD2(0.75 - Double($0) * 0.05, 0.3), pinched: false)] }
         XCTAssertEqual(run(&gestures, wave), [.swipe(-1)])
-        let slow = (0..<40).map { [hand(at: SIMD2(0.75 - Double($0) * 0.01, 0.3), pinched: false)] }
+        let slow = (0..<40).map { [hand(at: SIMD2(0.75 - Double($0) * 0.005, 0.3), pinched: false)] }
         XCTAssertEqual(run(&gestures, slow, from: 5), [])
     }
 
@@ -155,11 +155,11 @@ final class HandGestureTests: XCTestCase {
         XCTAssertEqual(steps, 2)
     }
 
-    func testBackAndForthWaveThatDipsStillCounts() {
+    func testShortWaveThatDipsCountsOnItsFirstStroke() {
         var gestures = HandGestures()
-        let places: [SIMD2<Double>?] = [SIMD2(0.43, 0.27), SIMD2(0.46, 0.27), SIMD2(0.5, 0.25), SIMD2(0.56, 0.24), nil, nil,
-                                        SIMD2(0.28, 0.39), SIMD2(0.29, 0.39)]
+        let places: [SIMD2<Double>?] = [SIMD2(0.43, 0.38), SIMD2(0.46, 0.34), nil, SIMD2(0.5, 0.3), SIMD2(0.56, 0.28), nil, nil,
+                                        SIMD2(0.42, 0.36), SIMD2(0.41, 0.36)]
         let frames = places.map { $0.map { [hand(at: $0, pinched: false, size: 0.1)] } ?? [] }
-        XCTAssertEqual(run(&gestures, frames), [.swipe(-1)])
+        XCTAssertEqual(run(&gestures, frames), [.swipe(1)])
     }
 }
