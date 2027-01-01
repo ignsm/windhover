@@ -34,6 +34,24 @@ final class GlassesCaptureTests: XCTestCase {
         XCTAssertEqual(plain.consume("glasses stop"), [.stop])
         var other = VoiceCommandParser(language: .english)
         XCTAssertEqual(other.consume("glasses closer", settled: false), [.zoomIn])
+        var wordy = VoiceCommandParser(language: .english)
+        XCTAssertEqual(wordy.consume("glasses stop the", settled: false), [])
+        XCTAssertTrue(wordy.isHolding)
+        XCTAssertEqual(wordy.consume("glasses stop the recording", settled: false), [.stopRecording])
+        var russian = VoiceCommandParser(language: .russian)
+        XCTAssertEqual(russian.consume("очки останови эту", settled: false), [])
+        XCTAssertEqual(russian.consume("очки останови эту запись", settled: false), [.stopRecording])
+    }
+
+    func testMentioningVideoDoesNotOverrideAnotherCommand() {
+        var zoom = VoiceCommandParser(language: .english)
+        XCTAssertEqual(zoom.consume("glasses zoom in on the video"), [.zoomIn])
+        var bigger = VoiceCommandParser(language: .english)
+        XCTAssertEqual(bigger.consume("glasses make the video bigger"), [.zoomIn])
+        var shot = VoiceCommandParser(language: .english)
+        XCTAssertEqual(shot.consume("glasses screenshot of the video"), [.screenshot])
+        var bare = VoiceCommandParser(language: .english)
+        XCTAssertEqual(bare.consume("glasses video"), [.toggleRecording])
     }
 
     func testSecondFileInTheSameSecondGetsItsOwnName() throws {

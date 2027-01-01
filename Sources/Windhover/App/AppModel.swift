@@ -45,6 +45,10 @@ final class AppModel {
     @ObservationIgnored var focusSlot = 0
     @ObservationIgnored var presenter: GlassesPresenter?
     @ObservationIgnored var session = 0
+    @ObservationIgnored var recordingStart: Task<Void, Never>?
+    @ObservationIgnored var autoStart: Task<Void, Never>?
+    @ObservationIgnored var stoppedByOwner = false
+    @ObservationIgnored var glassesLeftAt: Date?
     @ObservationIgnored var openedTrackingMode: TrackingMode?
     @ObservationIgnored var displaysArranged = false
     @ObservationIgnored var isWarmingUp = false
@@ -85,7 +89,12 @@ final class AppModel {
     }
 
     func toggleOutput() {
-        if phase == .idle { Task { await start() } } else { stop() }
+        if phase == .idle { Task { await start() } } else { stopByOwner() }
+    }
+
+    func stopByOwner() {
+        stoppedByOwner = true
+        stop()
     }
 
     func recentre() {
@@ -122,7 +131,7 @@ final class AppModel {
         case .toggleRecording: toggleRecording()
         case .startRecording: setRecording(true)
         case .stopRecording: setRecording(false)
-        case .stop: if phase != .idle { stop() }
+        case .stop: if phase != .idle { stopByOwner() }
         case .start: if phase == .idle { Task { await start() } }
         }
         if let message = confirmation(for: command) { presenter?.flash(message) }
