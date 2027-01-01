@@ -53,30 +53,26 @@ final class FrameRecorder {
         state.withLock { $0.stillRequested = true }
     }
 
-    func startRecording(width: Int, height: Int, withSound: Bool = false) throws {
+    @discardableResult
+    func startRecording(width: Int, height: Int, withSound: Bool = false) throws -> Bool {
         let microphone = withSound ? MicrophoneFeed() : nil
         let movie = try MovieFile(url: file("mov"), width: width, height: height,
                                   soundChannels: microphone?.channels ?? 0)
         microphone?.onSamples = { [movies, weak movie] samples in
             movies.async { movie?.append(sound: samples) }
         }
-        microphone?.start()
+        if movie.hasSound { microphone?.start() }
         state.withLock {
             $0.movie = movie
-            $0.microphone = microphone
+            $0.microphone = movie.hasSound ? microphone : nil
             $0.nextMovieFrame = 0
         }
+        return movie.hasSound
     }
 
     func stopRecording() {
-        guard let movie = state.withLock({ state -> MovieFile? in
-            defer { state.movie = nil }
-            state.stillRequested = false
-            state.microphone?.stop()
-            state.microphone = nil
-            return state.movie
-        }) else { return }
-        close(movie)
+        state.withLock { $0.stillRequested = false }
+        if let movie = takeMovie(onlyIf: nil) { close(movie) }
     }
 
     func waitUntilSaved(seconds: Double) {
@@ -94,14 +90,17 @@ final class FrameRecorder {
     }
 
     private func abandonIfFailed(_ movie: MovieFile) {
-        guard movie.failure != nil, state.withLock({ state -> Bool in
-            guard state.movie === movie else { return false }
+        if movie.failure != nil, let failed = takeMovie(onlyIf: movie) { close(failed) }
+    }
+
+    private func takeMovie(onlyIf wanted: MovieFile?) -> MovieFile? {
+        state.withLock { state in
+            guard let movie = state.movie, wanted == nil || wanted === movie else { return nil }
             state.movie = nil
             state.microphone?.stop()
             state.microphone = nil
-            return true
-        }) else { return }
-        close(movie)
+            return movie
+        }
     }
 
     func target(width: Int, height: Int, now: CFTimeInterval) -> Target? {

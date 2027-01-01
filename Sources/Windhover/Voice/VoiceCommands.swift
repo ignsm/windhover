@@ -35,6 +35,7 @@ final class VoiceCommands {
     private var isWanted = false
     private var lastCommand: (command: AppCommand, time: Date)?
     private var settle: DispatchWorkItem?
+    private var held: String?
     private var engineObserver: NSObjectProtocol?
     private(set) var isListening = false
 
@@ -66,6 +67,7 @@ final class VoiceCommands {
     }
 
     func stop() {
+        actOnHeldWords()
         generation += 1
         isWanted = false
         isListening = false
@@ -143,18 +145,27 @@ final class VoiceCommands {
         let transcript = result.bestTranscription.formattedString
         onHeard?(transcript)
         settle?.cancel()
-        let commands = parser.consume(transcript, settled: result.isFinal)
-        for command in commands where isNew(command) { onCommand?(command) }
-        if !commands.isEmpty, !result.isFinal { endRequest() }
+        held = nil
+        act(on: transcript, settled: result.isFinal)
         guard parser.isHolding else { return }
-        let waited = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            let late = self.parser.consume(transcript)
-            for command in late where self.isNew(command) { self.onCommand?(command) }
-            if !late.isEmpty { self.endRequest() }
-        }
+        held = transcript
+        let waited = DispatchWorkItem { [weak self] in self?.actOnHeldWords() }
         settle = waited
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: waited)
+    }
+
+    private func act(on transcript: String, settled: Bool) {
+        let commands = parser.consume(transcript, settled: settled)
+        for command in commands where isNew(command) { onCommand?(command) }
+        if !commands.isEmpty, !settled { endRequest() }
+    }
+
+    private func actOnHeldWords() {
+        settle?.cancel()
+        settle = nil
+        guard let transcript = held else { return }
+        held = nil
+        act(on: transcript, settled: true)
     }
 
     private func startNextTask(generation current: Int) {

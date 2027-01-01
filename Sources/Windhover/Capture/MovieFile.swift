@@ -46,6 +46,8 @@ final class MovieFile {
         guard writer.startWriting() else { throw writer.error ?? CaptureFileError.cannotWrite(url) }
     }
 
+    var hasSound: Bool { sound != nil }
+
     var failure: Error? { writer.status == .failed ? writer.error ?? CaptureFileError.cannotWrite(url) : nil }
 
     func append(_ buffer: CVPixelBuffer, at seconds: CFTimeInterval) {
