@@ -65,6 +65,7 @@ extension AppModel {
         isWarmingUp = false
         pushConfig()
         setPhase(.showing)
+        recentreOnceTheGlassesAreOn(session: mine)
         await applySettingsChangedWhileStarting()
     }
 
