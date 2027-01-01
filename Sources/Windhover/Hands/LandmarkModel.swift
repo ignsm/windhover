@@ -23,6 +23,8 @@ struct LandmarkModel {
             let place = SIMD2(Double(outputs[0][start]), Double(outputs[0][start + 1]))
             return region.picturePoint(place / Double(Self.inputSide)) / picture.pixelSize
         }
-        return Landmarks(points: points, score: Double(presence), rightHandScore: Double(handedness))
+        let depthScale = region.side / Double(Self.inputSide) / picture.pixelSize.x
+        let depths = (0..<Landmarks.count).map { Double(outputs[0][$0 * Self.valuesPerPoint + 2]) * depthScale }
+        return Landmarks(points: points, depths: depths, score: Double(presence), rightHandScore: Double(handedness))
     }
 }

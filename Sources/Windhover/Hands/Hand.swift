@@ -4,12 +4,13 @@ import simd
 struct Hand: Equatable {
     var wrist: SIMD2<Double>
     var fingers: [[SIMD2<Double>]]
+    var pinchDepth = 0.0
 
     var thumbTip: SIMD2<Double> { fingers[0].last ?? wrist }
     var indexTip: SIMD2<Double> { fingers[1].last ?? wrist }
     var size: Double { simd_distance(wrist, fingers[2].first ?? wrist) }
     var pinchPoint: SIMD2<Double> { (thumbTip + indexTip) / 2 }
-    var pinchGap: Double { simd_distance(thumbTip, indexTip) / max(size, 1e-6) }
+    var pinchGap: Double { hypot(simd_distance(thumbTip, indexTip), pinchDepth) / max(size, 1e-6) }
 
     var isOpen: Bool {
         pinchGap > 0.5 && fingers.dropFirst().allSatisfy { finger in

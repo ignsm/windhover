@@ -33,7 +33,7 @@ struct WaveDetector {
         guard let centre = seen.first else { return nil }
         if let last = trail.last, simd_distance(last.centre, centre) > Self.largestJump { trail = [] }
         trail.append((time, centre))
-        guard trail.count >= Self.samples, near.first.map({ $0.pinchGap > Self.openGap }) ?? true,
+        guard trail.count >= Self.samples, near.first.map({ $0.pinchGap > Self.openGap }) ?? false,
               let first = trail.first else { return nil }
         let moved = centre - first.centre
         let way = moved.x < 0 ? -1.0 : 1.0

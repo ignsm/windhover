@@ -32,6 +32,8 @@ extension AppModel {
         guard isShowing, let stall = handTracker?.stall else { return }
         NSLog("Windhover: hand tracking stalled (%@), restarting it", stall.rawValue)
         handTracker?.recover()
+        endDrag()
+        endZoom()
         guard stall == .camera else { return }
         camera?.stop()
         syncCamera()

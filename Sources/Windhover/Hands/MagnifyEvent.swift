@@ -13,13 +13,14 @@ enum MagnifyEvent {
     private static let phaseField = CGEventField(rawValue: 132)
     private static let magnifyKind: Int64 = 8
 
-    static func post(_ amount: Double, phase: Phase) {
+    static func post(_ amount: Double, phase: Phase, at point: CGPoint?) {
         guard let type = gestureType, let kindField, let amountField, let phaseField,
               let event = CGEvent(source: nil) else { return }
         event.type = type
+        if let point { event.location = point }
         event.setIntegerValueField(kindField, value: magnifyKind)
         event.setDoubleValueField(amountField, value: amount)
         event.setIntegerValueField(phaseField, value: phase.rawValue)
-        event.post(tap: .cgSessionEventTap)
+        event.post(tap: .cghidEventTap)
     }
 }

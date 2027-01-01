@@ -23,8 +23,6 @@ struct HandGestures {
     private static let sameHand = 0.2
     private static let stillTravel = 0.0015
     private static let releaseTravel = 0.08
-    private static let aimSeconds = 0.6
-    private static let aimGap = 0.6
 
     private enum Mode: Equatable {
         case idle
@@ -42,7 +40,7 @@ struct HandGestures {
     private var openFrames = 0
     private var wave = WaveDetector()
     private var waitsForRelease = false
-    private var aims: [(time: Double, point: SIMD2<Double>, gap: Double)] = []
+    private var aims = AimTrail()
     private var aimOffset = SIMD2<Double>(0, 0)
 
     var markOffset: SIMD2<Double> { stage == .aiming ? SIMD2(0, 0) : aimOffset }
@@ -59,12 +57,16 @@ struct HandGestures {
                          headIsTurning: Bool = false) -> [Event] {
         let near = hands.filter { $0.size >= Self.smallestHand }
         let tight = near.filter { $0.pinchGap < Self.tightPinch }
-        aims.removeAll { time - $0.time > Self.aimSeconds || near.count != 1 }
-        if near.count == 1 { aims.append((time, near[0].pinchPoint, near[0].pinchGap)) }
+        aims.note(near, time: time)
         switch mode {
         case .idle:
             if waitsForRelease {
                 waitsForRelease = near.contains { $0.pinchGap < Self.loosePinch }
+                return []
+            }
+            if tight.count == 1, candidate == nil, aims.isRushing(at: time) {
+                waitsForRelease = true
+                wave.forget()
                 return []
             }
             return begin(tight, near: near, blobs: blobs, time: time, headIsTurning: headIsTurning)
@@ -129,8 +131,7 @@ struct HandGestures {
         candidate = nil
         lastSeen = time
         guard two else {
-            let open = aims.lastIndex { $0.gap > Self.aimGap }
-            aimOffset = open.map { aims[max($0 - 2, 0)].point - tight[0].pinchPoint } ?? SIMD2(0, 0)
+            aimOffset = aims.offset(toAimOf: tight[0])
             mode = .press(since: time, from: tight[0].pinchPoint, at: tight[0].pinchPoint)
             return []
         }

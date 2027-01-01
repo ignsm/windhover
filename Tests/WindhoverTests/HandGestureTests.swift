@@ -139,11 +139,20 @@ final class HandGestureTests: XCTestCase {
 
     func testAClickLandsWhereTheHandAimedBeforeTheFingersClosed() {
         var gestures = HandGestures()
-        let aimed = hand(at: SIMD2(0.5, 0.3), pinched: false)
-        let frames = Array(repeating: [aimed], count: 6) + still(SIMD2(0.53, 0.32), pinched: true, frames: 4)
-            + still(SIMD2(0.53, 0.32), pinched: false, frames: 3)
+        let aimed = hand(at: SIMD2(0.5, 0.3), pinched: false, size: 0.12)
+        let closed = hand(at: SIMD2(0.5, 0.3), pinched: true, size: 0.12)
+        XCTAssertGreaterThan(simd_distance(aimed.pinchPoint, closed.pinchPoint), 0.03)
+        let frames = Array(repeating: [aimed], count: 6) + Array(repeating: [closed], count: 4)
+            + Array(repeating: [aimed], count: 3)
         guard case .tap(let place)? = run(&gestures, frames).last else { return XCTFail("no click") }
         XCTAssertEqual(simd_distance(place, aimed.pinchPoint), 0, accuracy: 0.001)
+    }
+
+    func testAPinchSeenOnAFastMovingHandIsIgnored() {
+        var gestures = HandGestures()
+        let rushing = (0..<6).map { [hand(at: SIMD2(0.5, 0.1 + Double($0) * 0.04), pinched: false)] }
+        let frames = rushing + still(SIMD2(0.5, 0.34), pinched: true, frames: 4) + still(SIMD2(0.5, 0.34), pinched: false, frames: 3)
+        XCTAssertEqual(run(&gestures, frames), [])
     }
 
     func testAPinchOnAHandThatFliesAwayIsNotAClick() {

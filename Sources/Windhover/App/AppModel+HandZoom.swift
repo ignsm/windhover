@@ -6,12 +6,14 @@ extension AppModel {
 
     func beginZoom(at place: SIMD2<Double>) {
         guard WindowRescue.isAllowed else { return presenter?.flash("Zooming by hand needs Accessibility access") ?? () }
-        if let point = presenter?.pointerMap.desktopPoint(camera: cameraPlace(place), heightShare: hands.heightShare) {
+        let point = presenter?.pointerMap.desktopPoint(camera: cameraPlace(place), heightShare: hands.heightShare)
+        if let point {
             CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?
                 .post(tap: .cghidEventTap)
         }
+        hands.zoomPoint = point
         hands.zoomScale = 1
-        MagnifyEvent.post(0, phase: .began)
+        MagnifyEvent.post(0, phase: .began, at: point)
     }
 
     func zoom(to scale: Double) {
@@ -20,12 +22,12 @@ extension AppModel {
         let step = smooth / last - 1
         guard abs(step) >= Self.smallestStep else { return }
         hands.zoomScale = smooth
-        MagnifyEvent.post(step, phase: .changed)
+        MagnifyEvent.post(step, phase: .changed, at: hands.zoomPoint)
     }
 
     func endZoom() {
         guard hands.zoomScale != nil else { return }
         hands.zoomScale = nil
-        MagnifyEvent.post(0, phase: .ended)
+        MagnifyEvent.post(0, phase: .ended, at: hands.zoomPoint)
     }
 }

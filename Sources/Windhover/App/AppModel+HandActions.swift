@@ -37,14 +37,15 @@ extension AppModel {
 
     private func click(at place: SIMD2<Double>, time: Double) {
         guard canSendInput("Clicking"), var point = desktopPoint(place) else { return }
-        if let last = hands.lastClick, time - last.time < Self.bounceSeconds { return }
+        guard time - hands.lastTapTime >= Self.bounceSeconds else { return }
+        hands.lastTapTime = time
         var clicks: Int64 = 1
         if let last = hands.lastClick, time - last.time < Self.doubleClickSeconds,
            hypot(last.point.x - point.x, last.point.y - point.y) < Self.doubleClickDistance {
             point = last.point
             clicks = 2
         }
-        hands.lastClick = (clicks == 1 ? time : time - Self.doubleClickSeconds, point)
+        hands.lastClick = clicks == 1 ? (time, point) : nil
         mouse(.mouseMoved, at: point)
         mouse(.leftMouseDown, at: point, clicks: clicks)
         mouse(.leftMouseUp, at: point, clicks: clicks)
