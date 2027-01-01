@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 extension AppModel {
     func openTracker() async throws {
@@ -57,18 +58,22 @@ extension AppModel {
 
     func recentreOnceTheGlassesAreOn(session mine: Int) {
         Task {
-            var centred = tracker.sample(prediction: 0)?.pose.orientation
+            var centred = tracker.sample(prediction: 0)?.pose
             var calmChecks = 0
-            for _ in 0..<Self.checksAfterStart {
+            for check in 0..<Self.checksAfterStart {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard mine == session, isShowing else { return }
-                guard tracker.isOpen, let now = tracker.sample(prediction: 0)?.pose.orientation else { continue }
+                guard tracker.isOpen, let now = tracker.sample(prediction: 0)?.pose else { continue }
                 calmChecks = tracker.imuState().angularSpeed < Self.calmHead ? calmChecks + 1 : 0
                 guard let from = centred else {
                     centred = now
                     continue
                 }
-                guard calmChecks >= 8, degrees(from.angle(to: now)) > Self.lookedAway else { continue }
+                let turned = degrees(from.orientation.angle(to: now.orientation))
+                let moved = simd_distance(from.position, now.position)
+                let isSettling = check < Self.settlingChecks && calmChecks >= 3
+                    && (turned > Self.settlingTurn || moved > Self.settlingMove)
+                guard isSettling || (calmChecks >= 8 && turned > Self.lookedAway) else { continue }
                 recentre()
                 centred = now
                 calmChecks = 0
@@ -76,7 +81,10 @@ extension AppModel {
         }
     }
 
-    private static let checksAfterStart = 300
+    private static let checksAfterStart = 80
+    private static let settlingChecks = 40
+    private static let settlingTurn = 2.0
+    private static let settlingMove = 0.03
     private static let calmHead: Float = 0.12
     private static let lookedAway = 20.0
 
