@@ -154,9 +154,10 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
         float2 uv = pixel / u.backdropMap.zw * u.backdropMap.xy + (1.0 - u.backdropMap.xy) * 0.5;
         float near = handMask.sample(linearSampler, uv, level(0)).r;
         if (near > 0.0) {
-            float person = smoothstep(0.35, 0.65, personMask.sample(linearSampler, uv, level(0)).r);
+            float seenAsPerson = smoothstep(0.35, 0.65, personMask.sample(linearSampler, uv, level(0)).r);
+            float person = max(seenAsPerson, smoothstep(0.6, 0.95, near));
             float3 seen = backdrop.sample(linearSampler, uv, level(0)).rgb;
-            color = mix(color, seen * max(covered, float(u.opaque != 0)), saturate(near * 2.0) * person * u.handsOpacity);
+            color = mix(color, seen * max(covered, float(u.opaque != 0)), saturate(near * 4.0) * person * u.handsOpacity);
         }
     }
 

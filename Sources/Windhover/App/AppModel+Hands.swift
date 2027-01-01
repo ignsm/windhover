@@ -11,7 +11,7 @@ extension AppModel {
                 presenter?.handMask?.draw(hands: look.hands, heightShare: look.heightShare, person: look.person,
                                           picture: look.picture, time: look.time)
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated { self?.handsChanged(look.hands, at: look.time) }
+                    MainActor.assumeIsolated { self?.handsChanged(look.hands, blobs: look.blobs, at: look.time) }
                 }
             }
             camera.onPicture = { [weak tracker] in tracker?.process($0, frame: $1) }
@@ -28,6 +28,12 @@ extension AppModel {
     func pollHands() {
         let seen = handTracker?.isOn == true ? handTracker?.handsInView : nil
         if seen != handsInView { handsInView = seen }
+        guard isShowing, let stall = handTracker?.stall else { return }
+        NSLog("Windhover: hand tracking stalled (%@), restarting it", stall.rawValue)
+        handTracker?.recover()
+        guard stall == .camera else { return }
+        camera?.stop()
+        syncCamera()
     }
 
     private func endHandGesture() {
@@ -39,13 +45,13 @@ extension AppModel {
         if preview != nil { pushConfig() }
     }
 
-    private func handsChanged(_ seen: [Hand], at time: Double) {
+    private func handsChanged(_ seen: [Hand], blobs: [SIMD2<Double>], at time: Double) {
         if isRecording != hands.log.isOpen { isRecording ? hands.log.open() : hands.log.close() }
         let headSpeed = tracker.isOpen ? tracker.imuState().angularSpeed : 0
         let isLive = isShowing && settings.handGestures && handTracker?.isOn == true
         let turning = headSpeed > Self.turningHead
-        let events = isLive ? hands.gestures.update(hands: seen, time: time, headIsTurning: turning) : []
-        hands.log.note(time: time, headSpeed: headSpeed, hands: seen, events: events,
+        let events = isLive ? hands.gestures.update(hands: seen, blobs: blobs, time: time, headIsTurning: turning) : []
+        hands.log.note(time: time, headSpeed: headSpeed, hands: seen, blobs: blobs, events: events,
                        state: "live \(isLive) fixed \(settings.fixedInRoom) tracker \(tracker.isOpen) screens \(settings.screenCount)")
         for event in events {
             switch event {
