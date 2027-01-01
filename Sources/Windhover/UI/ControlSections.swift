@@ -89,7 +89,8 @@ struct ScreenPane: View {
 
     private var sizeValue: String {
         let percent = Int((model.settings.effectiveZoom * 100).rounded())
-        return String(format: "%d%% · like %.1f m away", percent, model.settings.distanceMetres)
+        return String(format: "%d%% · like a %d-inch screen %.1f m away", percent,
+                      Int(model.settings.screenDiagonalInches.rounded()), model.settings.distanceMetres)
     }
 }
 

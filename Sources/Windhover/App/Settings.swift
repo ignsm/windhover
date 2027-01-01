@@ -54,6 +54,10 @@ struct Settings: Codable, Equatable {
 
     var distanceMetres: Double { Self.referenceDistance / effectiveZoom }
 
+    var screenDiagonalInches: Double {
+        2 * Self.referenceDistance * tan(diagonalFOVDegrees * .pi / 360) / 0.0254
+    }
+
     var fixedInRoom: Bool {
         get { trackingMode != .off }
         set { trackingMode = newValue ? (leanIn ? .sixDoF : .threeDoF) : .off }
