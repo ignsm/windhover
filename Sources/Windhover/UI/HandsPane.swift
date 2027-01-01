@@ -29,10 +29,12 @@ struct HandsPane: View {
                            how: "Pinch near the left edge and move up or down")
                 GestureRow(symbol: "speaker.wave.2", title: "Volume",
                            how: "Pinch near the right edge and move up or down")
+                GestureRow(symbol: "arrow.up.and.down", title: "Scroll",
+                           how: "Pinch in the middle and drag. The page under the pointer follows the hand")
                 GestureRow(symbol: "arrow.up.left.and.arrow.down.right", title: "Screen size",
                            how: "Pinch with both hands and pull them apart or together")
                 GestureRow(symbol: "hand.wave", title: "Next screen",
-                           how: "Wave an open hand left or right. Recenter returns to the main screen")
+                           how: "Wave a hand left or right, like a swipe between spaces. Recenter returns to the main screen")
             }
         }
     }
@@ -72,7 +74,7 @@ private struct GestureMap: View {
             let edge = area.size.width * HandGestures.edgeShare
             HStack(spacing: 0) {
                 zone("sun.max", "Brightness").frame(width: edge).background(.quaternary)
-                zone("arrow.up.left.and.arrow.down.right", "Size, both hands").frame(maxWidth: .infinity)
+                zone("arrow.up.and.down", "Scroll").frame(maxWidth: .infinity)
                 zone("speaker.wave.2", "Volume").frame(width: edge).background(.quaternary)
             }
         }

@@ -18,7 +18,7 @@ final class GlassesCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private let queue = DispatchQueue(label: "windhover.camera")
     private let latest = OSAllocatedUnfairLock<SurfaceFrame?>(initialState: nil)
     private var session: AVCaptureSession?
-    var onPicture: ((CVPixelBuffer) -> Void)?
+    var onPicture: ((CVPixelBuffer, SurfaceFrame) -> Void)?
 
     init(device: MTLDevice) {
         self.device = device
@@ -73,6 +73,6 @@ final class GlassesCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                        from connection: AVCaptureConnection) {
         guard let frame = SurfaceFrame(sampleBuffer, device: device) else { return }
         latest.withLockUnchecked { $0 = frame }
-        if let picture = sampleBuffer.imageBuffer { onPicture?(picture) }
+        if let picture = sampleBuffer.imageBuffer { onPicture?(picture, frame) }
     }
 }

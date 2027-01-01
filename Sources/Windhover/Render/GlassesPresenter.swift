@@ -129,11 +129,12 @@ final class GlassesPresenter {
         }
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness(texelsPerPixel: result.texelsPerPixel))
-        let room = current.settings.usesCamera && !current.blank ? camera.latestFrame : nil
+        let cutout = current.settings.showHands && !current.blank ? handMask?.cutout : nil
+        let room = cutout?.picture ?? (current.settings.showsRoom && !current.blank ? camera.latestFrame : nil)
         frame.backdrop = room?.texture
         frame.backdropOpacity = current.settings.showsRoom ? Float(result.turnedAway) : 0
-        frame.handMask = current.settings.showHands && room != nil ? handMask?.texture : nil
-        frame.handSkin = handMask?.skin ?? SkinTone.usual
+        frame.handMask = cutout?.region
+        frame.personMask = cutout?.person
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
         let target = update.drawable.texture
         let clean = frame

@@ -1,26 +1,28 @@
-import Foundation
+import AppKit
 
 extension AppModel {
     private static let turningHead: Float = 0.35
+    private static let scrollPixelsPerFrameWidth = 2600.0
 
     func syncHands() {
         guard let camera, let presenter else { return }
         if handTracker == nil {
             let tracker = HandTracker()
             tracker.onLook = { [weak self, weak presenter] look in
-                presenter?.handMask?.draw(hands: look.hands, heightShare: look.heightShare, skin: look.skin)
+                presenter?.handMask?.draw(hands: look.hands, heightShare: look.heightShare, person: look.person,
+                                          picture: look.picture)
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { self?.handsChanged(look.hands, at: look.time) }
                 }
             }
-            camera.onPicture = { [weak tracker] in tracker?.process($0) }
+            camera.onPicture = { [weak tracker] in tracker?.process($0, frame: $1) }
             handTracker = tracker
         }
         let wanted = isShowing && settings.usesHands
-        handTracker?.isOn = wanted
+        handTracker?.set(isOn: wanted, cutsOut: settings.showHands)
         if !wanted || !settings.handGestures { endHandGesture() }
         guard !wanted else { return }
-        handTracker?.afterPendingLooks { [weak presenter] in presenter?.handMask?.draw(hands: [], heightShare: 1) }
+        handTracker?.afterPendingLooks { [weak presenter] in presenter?.handMask?.clear() }
         handsInView = nil
     }
 
@@ -49,6 +51,9 @@ extension AppModel {
             case .resize(let scale): resize(by: scale)
             case .resizeEnded: endResize()
             case .swipe(let direction): lookAtNeighbour(direction)
+            case .scrollBegan: hands.scrollRemainder = .zero
+            case .scroll(let travel): scroll(by: travel)
+            case .scrollEnded: break
             }
         }
     }
@@ -116,6 +121,19 @@ extension AppModel {
         hands.zoomAtGrab = nil
         hands.zoomPreview = nil
         if let chosen, chosen != settings.zoom { settings.zoom = chosen } else { pushConfig() }
+    }
+
+    private func scroll(by travel: SIMD2<Double>) {
+        guard WindowRescue.isAllowed else {
+            presenter?.flash("Scrolling by hand needs Accessibility access")
+            return
+        }
+        let wanted = hands.scrollRemainder + travel * Self.scrollPixelsPerFrameWidth
+        let whole = SIMD2(wanted.x.rounded(.towardZero), wanted.y.rounded(.towardZero))
+        hands.scrollRemainder = wanted - whole
+        guard whole != .zero else { return }
+        CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(whole.y),
+                wheel2: Int32(whole.x), wheel3: 0)?.post(tap: .cghidEventTap)
     }
 
     private func lookAtNeighbour(_ direction: Int) {
