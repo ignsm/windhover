@@ -27,14 +27,14 @@ final class HandGestureTests: XCTestCase {
         var gestures = HandGestures()
         let place = SIMD2(0.5, 0.3)
         let pinched = hand(at: place, pinched: true)
-        let events = run(&gestures, still(place, pinched: true, frames: 4) + still(place, pinched: false, frames: 2))
+        let events = run(&gestures, still(place, pinched: true, frames: 4) + still(place, pinched: false, frames: 3))
         XCTAssertEqual(events, [.tap(pinched.pinchPoint)])
     }
 
     func testPinchThatMovesStraightAwayScrollsWithTheHand() {
         var gestures = HandGestures()
         let drag = (0..<8).map { [hand(at: SIMD2(0.5 + Double($0) * 0.01, 0.3 - Double($0) * 0.02), pinched: true)] }
-        let events = run(&gestures, drag + still(SIMD2(0.57, 0.16), pinched: false, frames: 1))
+        let events = run(&gestures, drag + still(SIMD2(0.57, 0.16), pinched: false, frames: 3))
         guard case .scrollBegan(let start)? = events.first else { return XCTFail("no scroll") }
         XCTAssertEqual(events.last, .scrollEnded)
         var place = start
@@ -49,8 +49,8 @@ final class HandGestureTests: XCTestCase {
     func testPinchHeldStillBecomesADrag() {
         var gestures = HandGestures()
         let move = (0..<5).map { [hand(at: SIMD2(0.5 + Double($0) * 0.02, 0.3), pinched: true)] }
-        let events = run(&gestures, still(SIMD2(0.5, 0.3), pinched: true, frames: 18) + move
-            + still(SIMD2(0.58, 0.3), pinched: false, frames: 1))
+        let events = run(&gestures, still(SIMD2(0.5, 0.3), pinched: true, frames: 28) + move
+            + still(SIMD2(0.58, 0.3), pinched: false, frames: 3))
         guard case .dragBegan? = events.first, case .drag(let last)? = events.dropLast().last else {
             return XCTFail("no drag: \(events)")
         }
@@ -139,12 +139,20 @@ final class HandGestureTests: XCTestCase {
         XCTAssertEqual(run(&gestures, frames), [.swipe(-1)])
     }
 
-    func testShortWaveThatDipsCountsOnItsFirstStroke() {
+    func testAShortOrWobblyHandMoveIsNotAWave() {
         var gestures = HandGestures()
-        let places: [SIMD2<Double>?] = [SIMD2(0.43, 0.38), SIMD2(0.46, 0.34), nil, SIMD2(0.5, 0.3), SIMD2(0.56, 0.28), nil, nil,
-                                        SIMD2(0.42, 0.36), SIMD2(0.41, 0.36)]
-        let frames = places.map { $0.map { [hand(at: $0, pinched: false, size: 0.1)] } ?? [] }
-        XCTAssertEqual(run(&gestures, frames), [.swipe(1)])
+        let short = (0..<6).map { [hand(at: SIMD2(0.43 + Double($0) * 0.025, 0.3), pinched: false)] }
+        XCTAssertEqual(run(&gestures, short), [])
+        let wobbly = [0.3, 0.38, 0.33, 0.42, 0.36, 0.47, 0.41, 0.52].map { [hand(at: SIMD2($0, 0.3), pinched: false)] }
+        XCTAssertEqual(run(&gestures, wobbly, from: 3), [])
+    }
+
+    func testOneFlickeringFrameDoesNotEndAPinch() {
+        var gestures = HandGestures()
+        let place = SIMD2(0.5, 0.3)
+        let frames = still(place, pinched: true, frames: 4) + still(place, pinched: false, frames: 1)
+            + still(place, pinched: true, frames: 3) + still(place, pinched: false, frames: 3)
+        XCTAssertEqual(run(&gestures, frames).count, 1)
     }
 
     func testFocusedNeighbourMovesEveryScreenAside() {

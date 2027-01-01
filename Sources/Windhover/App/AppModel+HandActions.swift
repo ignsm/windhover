@@ -2,6 +2,7 @@ import AppKit
 
 extension AppModel {
     private static let doubleClickSeconds = 0.6
+    private static let bounceSeconds = 0.25
     private static let doubleClickDistance = 40.0
 
     func act(on event: HandGestures.Event, at time: Double) {
@@ -36,13 +37,14 @@ extension AppModel {
 
     private func click(at place: SIMD2<Double>, time: Double) {
         guard canSendInput("Clicking"), var point = desktopPoint(place) else { return }
+        if let last = hands.lastClick, time - last.time < Self.bounceSeconds { return }
         var clicks: Int64 = 1
         if let last = hands.lastClick, time - last.time < Self.doubleClickSeconds,
            hypot(last.point.x - point.x, last.point.y - point.y) < Self.doubleClickDistance {
             point = last.point
             clicks = 2
         }
-        hands.lastClick = clicks == 1 ? (time, point) : nil
+        hands.lastClick = (clicks == 1 ? time : time - Self.doubleClickSeconds, point)
         mouse(.mouseMoved, at: point)
         mouse(.leftMouseDown, at: point, clicks: clicks)
         mouse(.leftMouseUp, at: point, clicks: clicks)

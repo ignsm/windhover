@@ -14,10 +14,11 @@ struct HandGestures {
 
     static let smallestHand = 0.07
     static let moveTravel = 0.025
-    static let holdSeconds = 0.45
+    static let holdSeconds = 0.8
     private static let tightPinch = 0.25
     private static let loosePinch = 0.45
     private static let framesToBegin = 2
+    private static let framesToRelease = 3
     private static let lostSeconds = 0.25
     private static let sameHand = 0.2
     private static let stillTravel = 0.0015
@@ -35,6 +36,7 @@ struct HandGestures {
     private var mode = Mode.idle
     private var candidate: (two: Bool, count: Int)?
     private var lastSeen = 0.0
+    private var openFrames = 0
     private var wave = WaveDetector()
     private var waitsForRelease = false
 
@@ -133,12 +135,15 @@ struct HandGestures {
             simd_distance($0.pinchPoint, place) < simd_distance($1.pinchPoint, place)
         }) else { return time - lastSeen > Self.lostSeconds ? .gone : .missing }
         lastSeen = time
-        return hand.pinchGap < Self.loosePinch ? .held(hand.pinchPoint) : .released
+        openFrames = hand.pinchGap < Self.loosePinch ? 0 : openFrames + 1
+        if openFrames == 0 { return .held(hand.pinchPoint) }
+        return openFrames >= Self.framesToRelease ? .released : .held(place)
     }
 
     private mutating func end(_ events: [Event], _ time: Double) -> [Event] {
         mode = .idle
         candidate = nil
+        openFrames = 0
         wave.rest(until: time + 0.4)
         return events
     }
