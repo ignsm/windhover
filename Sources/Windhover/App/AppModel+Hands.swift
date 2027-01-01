@@ -39,6 +39,7 @@ extension AppModel {
 
     private func endHandGesture() {
         hands.log.close()
+        handTracker?.dump.close()
         endDrag()
         let preview = hands.zoomPreview ?? hands.tiltPreview
         hands = HandSession()
@@ -47,7 +48,14 @@ extension AppModel {
     }
 
     private func handsChanged(_ look: HandTracker.Look) {
-        if isRecording != hands.log.isOpen { isRecording ? hands.log.open() : hands.log.close() }
+        if isRecording != hands.log.isOpen {
+            isRecording ? hands.log.open() : hands.log.close()
+            if isRecording, let log = hands.log.url {
+                handTracker?.dump.open(at: log.deletingPathExtension().appendingPathExtension("camera.mov"))
+            } else {
+                handTracker?.dump.close()
+            }
+        }
         hands.heightShare = look.heightShare
         let headSpeed = tracker.isOpen ? tracker.imuState().angularSpeed : 0
         let isLive = isShowing && settings.handGestures && handTracker?.isOn == true

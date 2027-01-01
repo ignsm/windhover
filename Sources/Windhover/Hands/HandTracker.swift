@@ -28,6 +28,7 @@ final class HandTracker {
     private static let stallSeconds = 2.0
 
     var onLook: ((Look) -> Void)?
+    let dump = CameraDump()
     private let queue = DispatchQueue(label: "windhover.hands", qos: .userInitiated)
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -72,6 +73,7 @@ final class HandTracker {
     }
 
     func process(_ picture: CVPixelBuffer, frame: SurfaceFrame) {
+        dump.add(picture)
         let time = CACurrentMediaTime()
         guard let wantsOutline = state.withLock({ state -> Bool? in
             state.lastPicture = time
