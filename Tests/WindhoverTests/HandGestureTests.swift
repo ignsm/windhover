@@ -21,7 +21,7 @@ final class HandGestureTests: XCTestCase {
 
     func testPinchAtTheLeftEdgeMovesBrightnessByTravel() {
         var gestures = HandGestures()
-        let up = (0..<8).map { [hand(at: SIMD2(0.2, 0.4 - Double($0) * 0.02), pinched: true)] }
+        let up = (0..<9).map { [hand(at: SIMD2(0.2, 0.4 - Double(max($0 - 2, 0)) * 0.02), pinched: true)] }
         let events = run(&gestures, up)
         XCTAssertEqual(events.first, .levelBegan(.brightness))
         let steps = events.reduce(0) { total, event in
@@ -35,7 +35,7 @@ final class HandGestureTests: XCTestCase {
 
     func testPinchAtTheRightEdgeIsVolumeAndDownLowersIt() {
         var gestures = HandGestures()
-        let down = (0..<6).map { [hand(at: SIMD2(0.8, 0.2 + Double($0) * 0.03), pinched: true)] }
+        let down = (0..<8).map { [hand(at: SIMD2(0.8, 0.2 + Double($0) * 0.03), pinched: true)] }
         let events = run(&gestures, down)
         XCTAssertEqual(events.first, .levelBegan(.volume))
         XCTAssertTrue(events.contains(.levelStep(.volume, -1)))
@@ -57,14 +57,14 @@ final class HandGestureTests: XCTestCase {
 
     func testTwoPinchedHandsPulledApartGrowTheScreen() {
         var gestures = HandGestures()
-        let frames = (0..<6).map { index -> [Hand] in
-            let spread = 0.1 + Double(index) * 0.02
+        let frames = (0..<8).map { index -> [Hand] in
+            let spread = 0.1 + Double(max(index - 2, 0)) * 0.02
             return [hand(at: SIMD2(0.5 - spread, 0.3), pinched: true), hand(at: SIMD2(0.5 + spread, 0.3), pinched: true)]
         }
         let events = run(&gestures, frames)
         XCTAssertEqual(events.first, .resizeBegan)
         guard case .resize(let scale)? = events.last else { return XCTFail("no resize") }
-        XCTAssertEqual(scale, 0.4 / 0.24, accuracy: 0.05)
+        XCTAssertEqual(scale, 0.4 / 0.2, accuracy: 0.05)
     }
 
     func testOpenHandWaveSwitchesScreenOnce() {
@@ -73,6 +73,38 @@ final class HandGestureTests: XCTestCase {
         XCTAssertEqual(run(&gestures, wave), [.swipe(-1)])
         let slow = (0..<40).map { [hand(at: SIMD2(0.75 - Double($0) * 0.01, 0.3), pinched: false)] }
         XCTAssertEqual(run(&gestures, slow, from: 5), [])
+    }
+
+    func testTurningTheHeadNeitherWavesNorMovesALevel() {
+        var gestures = HandGestures()
+        let wave = (0..<10).map { [hand(at: SIMD2(0.75 - Double($0) * 0.05, 0.3), pinched: false)] }
+        let waved = wave.enumerated().flatMap { gestures.update(hands: $1, time: Double($0) / 30, headIsTurning: true) }
+        XCTAssertEqual(waved, [])
+        var level = HandGestures()
+        let drag = (0..<12).map { [hand(at: SIMD2(0.2, 0.5 - Double($0) * 0.03), pinched: true)] }
+        let moved = drag.enumerated().flatMap { level.update(hands: $1, time: Double($0) / 30, headIsTurning: $0 > 2) }
+        XCTAssertEqual(moved, [.levelBegan(.brightness)])
+    }
+
+    func testAfterResizeTheRemainingHandDoesNotStartALevel() {
+        var gestures = HandGestures()
+        let both = [hand(at: SIMD2(0.2, 0.3), pinched: true), hand(at: SIMD2(0.8, 0.3), pinched: true)]
+        XCTAssertEqual(run(&gestures, Array(repeating: both, count: 4)).first, .resizeBegan)
+        let one = (0..<20).map { [hand(at: SIMD2(0.2, 0.3 + Double($0) * 0.02), pinched: true)] }
+        XCTAssertEqual(run(&gestures, one, from: 1), [.resizeEnded])
+        let released = Array(repeating: [hand(at: SIMD2(0.2, 0.3), pinched: false)], count: 2)
+        XCTAssertEqual(run(&gestures, released, from: 2), [])
+        let again = Array(repeating: [hand(at: SIMD2(0.2, 0.3), pinched: true)], count: 4)
+        XCTAssertEqual(run(&gestures, again, from: 3), [.levelBegan(.brightness)])
+    }
+
+    func testSecondRelaxedHandDoesNotTurnALevelIntoResize() {
+        var gestures = HandGestures()
+        XCTAssertEqual(run(&gestures, Array(repeating: [hand(at: SIMD2(0.2, 0.3), pinched: true)], count: 4)),
+                       [.levelBegan(.brightness)])
+        let relaxed = hand(at: SIMD2(0.8, 0.3), pinched: false)
+        let frames = Array(repeating: [hand(at: SIMD2(0.2, 0.3), pinched: true), relaxed], count: 6)
+        XCTAssertEqual(run(&gestures, frames, from: 1), [])
     }
 
     func testFocusedNeighbourMovesEveryScreenAside() {

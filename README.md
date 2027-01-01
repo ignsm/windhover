@@ -117,8 +117,8 @@ Screenshots and videos hold exactly the picture sent to the glasses: the screens
 |---|---|---|
 | Screen Recording | Capturing the desktop | First Start |
 | Accessibility | Moving windows that macOS opens on the glasses display back to the Mac display; reading the volume and brightness keys | When you press **Allow…** |
-| Camera | The room view | When you turn the room view on |
-| Microphone and Speech Recognition | Voice commands | When you turn voice commands on |
+| Camera | The room view; finding your hands | When you turn the room view or hands on |
+| Microphone and Speech Recognition | Voice commands; your voice in videos | When you turn voice commands on or record a video |
 
 Only Screen Recording is required.
 
@@ -186,7 +186,7 @@ Off by default; turn it on in the **Hands** section. The camera in the glasses l
 | Pinch with both hands, pull apart or together | Screen size |
 | Wave an open hand left or right | Look at the next screen; Recenter returns to the main one |
 
-Brightness and volume need the screen fixed in the room. Hands that look small to the camera, such as people further away, are ignored.
+Brightness, volume and the wave need the screen fixed in the room. Gestures wait while you turn your head, and hands that look small to the camera, such as people further away, are ignored.
 
 ## SDK and firmware notes
 

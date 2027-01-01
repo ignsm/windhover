@@ -42,7 +42,8 @@ struct GeneralPane: View {
             } else {
                 try SMAppService.mainApp.unregister()
             }
-            problem = nil
+            problem = SMAppService.mainApp.status == .requiresApproval
+                ? "Allow Windhover in System Settings → General → Login Items." : nil
         } catch {
             problem = "macOS did not change the login item: \(error.localizedDescription)"
         }

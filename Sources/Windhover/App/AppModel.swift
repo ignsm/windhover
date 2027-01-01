@@ -143,6 +143,7 @@ final class AppModel {
         config.freezePose = freezePose
         config.recentreToken = recentreToken
         config.focusSlot = focusSlot
+        if let zoom = hands.zoomPreview { config.settings.zoom = zoom }
         config.blank = isWarmingUp
         presenter?.update(config)
     }

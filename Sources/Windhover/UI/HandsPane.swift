@@ -7,7 +7,7 @@ struct HandsPane: View {
         Section {
             Toggle(isOn: $model.settings.showHands) {
                 Text("Show my hands over the screen")
-                Text("They are cut out of the camera picture and drawn on top, with whatever they hold.")
+                Text("They are cut out of the camera picture and drawn on top of the screen.")
             }
             Toggle(isOn: $model.settings.handGestures) {
                 Text("Control with hand gestures")

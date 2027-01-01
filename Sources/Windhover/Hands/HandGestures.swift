@@ -9,10 +9,14 @@ struct HandGestures {
     }
 
     static let smallestHand = 0.09
-    static let edgeShare = 0.38
+    static let edgeShare = 0.3
     static let stepTravel = 0.045
     static let swipeTravel = 0.3
     static let swipeSeconds = 0.4
+    private static let tightPinch = 0.25
+    private static let loosePinch = 0.45
+    private static let framesToBegin = 3
+    private static let largestJump = 0.2
 
     private enum Mode: Equatable {
         case idle
@@ -25,44 +29,59 @@ struct HandGestures {
     private var lastSeen = 0.0
     private var trail: [(time: Double, centre: SIMD2<Double>)] = []
     private var quietUntil = 0.0
+    private var waitsForRelease = false
 
-    var isBusy: Bool { mode != .idle }
-
-    mutating func update(hands: [Hand], time: Double) -> [Event] {
+    mutating func update(hands: [Hand], time: Double, headIsTurning: Bool = false) -> [Event] {
         let near = hands.filter { $0.size >= Self.smallestHand }
-        let limit = mode == .idle ? 0.25 : 0.45
-        let pinching = near.filter { $0.pinchGap < limit }
+        let tight = near.filter { $0.pinchGap < Self.tightPinch }
+        let held = near.filter { $0.pinchGap < Self.loosePinch }
         switch mode {
-        case .idle: return begin(pinching: pinching, near: near, time: time)
-        case .level(let kind, let anchor, let place): return adjust(kind, anchor, place, pinching, time)
-        case .resize(let startGap): return resize(startGap, pinching, time)
+        case .idle:
+            if waitsForRelease {
+                waitsForRelease = !held.isEmpty
+                return []
+            }
+            return begin(pinching: tight, near: near, time: time, headIsTurning: headIsTurning)
+        case .level(let kind, let anchor, let place):
+            return adjust(kind, anchor, place, tight: tight, held: held, time: time, headIsTurning: headIsTurning)
+        case .resize(let startGap):
+            return resize(startGap, held, time)
         }
     }
 
-    private mutating func begin(pinching: [Hand], near: [Hand], time: Double) -> [Event] {
+    private mutating func begin(pinching: [Hand], near: [Hand], time: Double, headIsTurning: Bool) -> [Event] {
         guard let wanted = Self.mode(for: pinching) else {
             candidate = nil
-            return swipe(near: near, time: time)
+            return headIsTurning ? forgetSwipe() : swipe(near: near, time: time)
         }
         trail = []
-        let count = candidate.map { Self.sameKind($0.mode, wanted) ? $0.count + 1 : 1 } ?? 1
-        candidate = (wanted, count)
-        guard count >= 2 else { return [] }
-        candidate = nil
+        guard isSteady(wanted) else { return [] }
         mode = wanted
         lastSeen = time
         if case .level(let level, _, _) = wanted { return [.levelBegan(level)] }
         return [.resizeBegan]
     }
 
-    private mutating func adjust(_ level: GlassesLevel, _ anchor: Double, _ place: SIMD2<Double>, _ pinching: [Hand],
-                                _ time: Double) -> [Event] {
-        if pinching.count >= 2, let next = Self.mode(for: pinching) {
-            mode = next
-            lastSeen = time
-            return [.levelEnded, .resizeBegan]
+    private mutating func isSteady(_ wanted: Mode) -> Bool {
+        let count = candidate.map { Self.sameKind($0.mode, wanted) ? $0.count + 1 : 1 } ?? 1
+        candidate = (wanted, count)
+        guard count >= Self.framesToBegin else { return false }
+        candidate = nil
+        return true
+    }
+
+    private mutating func adjust(_ level: GlassesLevel, _ anchor: Double, _ place: SIMD2<Double>, tight: [Hand],
+                                 held: [Hand], time: Double, headIsTurning: Bool) -> [Event] {
+        if tight.count >= 2, let next = Self.mode(for: tight) {
+            if isSteady(next) {
+                mode = next
+                lastSeen = time
+                return [.levelEnded, .resizeBegan]
+            }
+        } else {
+            candidate = nil
         }
-        guard let hand = pinching.min(by: {
+        guard let hand = held.min(by: {
             simd_distance($0.pinchPoint, place) < simd_distance($1.pinchPoint, place)
         }) else {
             guard time - lastSeen > 0.25 else { return [] }
@@ -70,31 +89,37 @@ struct HandGestures {
             return [.levelEnded]
         }
         lastSeen = time
-        let steps = Int((anchor - hand.pinchPoint.y) / Self.stepTravel)
-        mode = .level(level, anchor: anchor - Double(steps) * Self.stepTravel, at: hand.pinchPoint)
+        let steps = headIsTurning ? 0 : Int((anchor - hand.pinchPoint.y) / Self.stepTravel)
+        let moved = headIsTurning ? hand.pinchPoint.y : anchor - Double(steps) * Self.stepTravel
+        mode = .level(level, anchor: moved, at: hand.pinchPoint)
         return steps == 0 ? [] : [.levelStep(level, steps)]
     }
 
-    private mutating func resize(_ startGap: Double, _ pinching: [Hand], _ time: Double) -> [Event] {
-        guard pinching.count >= 2 else {
+    private mutating func resize(_ startGap: Double, _ held: [Hand], _ time: Double) -> [Event] {
+        guard held.count >= 2 else {
             guard time - lastSeen > 0.25 else { return [] }
             mode = .idle
+            waitsForRelease = true
             quietUntil = time + 0.6
             return [.resizeEnded]
         }
         lastSeen = time
-        return [.resize(simd_distance(pinching[0].pinchPoint, pinching[1].pinchPoint) / startGap)]
+        return [.resize(simd_distance(held[0].pinchPoint, held[1].pinchPoint) / startGap)]
+    }
+
+    private mutating func forgetSwipe() -> [Event] {
+        trail = []
+        return []
     }
 
     private mutating func swipe(near: [Hand], time: Double) -> [Event] {
-        guard time >= quietUntil, near.count == 1, near[0].isOpen else {
-            trail = []
-            return []
-        }
-        trail.append((time, near[0].centre))
+        guard time >= quietUntil, near.count == 1, near[0].isOpen else { return forgetSwipe() }
+        let centre = near[0].centre
+        if let last = trail.last, simd_distance(last.centre, centre) > Self.largestJump { trail = [] }
+        trail.append((time, centre))
         trail.removeAll { time - $0.time > Self.swipeSeconds }
-        guard let first = trail.first, let last = trail.last else { return [] }
-        let travel = last.centre - first.centre
+        guard let first = trail.first, trail.count >= 3 else { return [] }
+        let travel = centre - first.centre
         guard abs(travel.x) >= Self.swipeTravel, abs(travel.y) < abs(travel.x) / 2 else { return [] }
         trail = []
         quietUntil = time + 0.8

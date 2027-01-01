@@ -11,7 +11,8 @@ final class GlassesPresenter {
     private let testPattern: MTLTexture?
     private let hud: HUDOverlay?
     private let recordingMark: MTLTexture?
-    let handsLayer: HandsLayer?
+    let handMask: HandMask?
+    let levelBar: LevelBar?
     let recorder: FrameRecorder?
     private let config = OSAllocatedUnfairLock(initialState: RenderConfig())
     let published = OSAllocatedUnfairLock(initialState: DiagnosticsSnapshot())
@@ -30,7 +31,8 @@ final class GlassesPresenter {
         hud = HUDOverlay(device: renderer.device)
         recordingMark = RecordingMark.makeTexture(device: renderer.device)
         recorder = FrameRecorder(device: renderer.device)
-        handsLayer = HandsLayer(device: renderer.device)
+        handMask = HandMask(device: renderer.device)
+        levelBar = LevelBar(device: renderer.device)
     }
 
     var diagnostics: DiagnosticsSnapshot { published.withLock { $0 } }
@@ -130,12 +132,12 @@ final class GlassesPresenter {
         let room = current.settings.usesCamera && !current.blank ? camera.latestFrame : nil
         frame.backdrop = room?.texture
         frame.backdropOpacity = current.settings.showsRoom ? Float(result.turnedAway) : 0
-        frame.handMask = current.settings.showHands && room != nil ? handsLayer?.maskTexture : nil
+        frame.handMask = current.settings.showHands && room != nil ? handMask?.texture : nil
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
         let target = update.drawable.texture
         let clean = frame
         let showsHUD = current.settings.showHUD || isFlashing
-        let level = showsHUD ? nil : handsLayer?.levelTexture(displayWidth: target.width, displayHeight: target.height)
+        let level = showsHUD ? nil : levelBar?.texture(displayWidth: target.width, displayHeight: target.height)
         frame.hud = showsHUD ? hud?.texture : level?.texture ?? (recorder?.isRecording == true ? recordingMark : nil)
         if let level { frame.hudOrigin = level.origin }
         renderer.encode(frame, into: target, commandBuffer: commandBuffer)
