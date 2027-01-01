@@ -15,7 +15,10 @@ extension AppModel {
         recordingStart?.cancel()
         recordingStart = nil
         guard let recorder = activeRecorder, recorder.isRecording != on else { return }
-        guard on else { return recorder.stopRecording() }
+        guard on else {
+            handTracker?.dump.close()
+            return recorder.stopRecording()
+        }
         guard settings.recordsVoice else { return startRecording(withSound: false) }
         let mine = session
         recordingStart = Task {

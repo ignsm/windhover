@@ -73,7 +73,7 @@ final class HandTracker {
     }
 
     func process(_ picture: CVPixelBuffer, frame: SurfaceFrame) {
-        dump.add(picture)
+        if isOn { dump.add(picture) } else { dump.close() }
         let time = CACurrentMediaTime()
         guard let wantsOutline = state.withLock({ state -> Bool? in
             state.lastPicture = time
