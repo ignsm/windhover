@@ -58,7 +58,7 @@ extension AppModel {
     private func handsChanged(_ look: HandTracker.Look) {
         if isRecording != hands.log.isOpen {
             isRecording ? hands.log.open() : hands.log.close()
-            if isRecording, let log = hands.log.url {
+            if isRecording, settings.savesCameraWithVideos, let log = hands.log.url {
                 handTracker?.dump.open(at: log.deletingPathExtension().appendingPathExtension("camera.mov"))
             } else {
                 handTracker?.dump.close()

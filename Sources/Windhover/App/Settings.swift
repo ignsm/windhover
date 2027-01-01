@@ -37,6 +37,7 @@ struct Settings: Codable, Equatable {
     var content = ContentSource.desktop
     var showHUD = false
     var manageMirroring = true
+    var savesCameraWithVideos = false
     var voiceEnabled = false
     var voiceLanguage = VoiceLanguage.preferred
     var voiceHoldToTalk = false
@@ -148,6 +149,7 @@ struct Settings: Codable, Equatable {
         content = value(.content, d.content)
         showHUD = value(.showHUD, d.showHUD)
         manageMirroring = value(.manageMirroring, d.manageMirroring)
+        savesCameraWithVideos = value(.savesCameraWithVideos, d.savesCameraWithVideos)
         voiceEnabled = value(.voiceEnabled, d.voiceEnabled)
         voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
         voiceHoldToTalk = value(.voiceHoldToTalk, d.voiceHoldToTalk)

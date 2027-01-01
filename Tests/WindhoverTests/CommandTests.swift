@@ -83,6 +83,7 @@ final class CommandTests: XCTestCase {
         settings.roomAfterHiddenShare = 0.5
         settings.mainScreenPosition = .right
         settings.mainScreen = .separate
+        settings.savesCameraWithVideos = true
         settings.separateResolution = 0.8
         settings.magnifierOn = true
         settings.magnifierZoom = 1.75
