@@ -41,10 +41,9 @@ extension AppModel {
         hands.log.close()
         handTracker?.dump.close()
         endDrag()
-        let preview = hands.zoomPreview ?? hands.tiltPreview
+        endZoom()
         hands = HandSession()
         presenter?.aimMark?.show(nil)
-        if preview != nil { pushConfig() }
     }
 
     private func handsChanged(_ look: HandTracker.Look) {

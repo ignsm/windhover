@@ -30,10 +30,8 @@ struct HandsPane: View {
                            how: "Pinch and move straight away. The page follows the hand in any direction")
                 GestureRow(symbol: "hand.draw", title: "Drag",
                            how: "Pinch, hold still until the mark turns blue, then move")
-                GestureRow(symbol: "arrow.up.left.and.arrow.down.right", title: "Screen size",
-                           how: "Pinch with both hands and pull them apart or together")
-                GestureRow(symbol: "rotate.right", title: "Tilt",
-                           how: "Pinch with both hands, then raise one and lower the other. Level hands set it back to zero")
+                GestureRow(symbol: "plus.magnifyingglass", title: "Zoom",
+                           how: "Pinch with both hands and pull them apart or together. It zooms what is between them")
                 GestureRow(symbol: "hand.wave", title: "Next screen or space",
                            how: "Wave a hand left or right. With one screen it switches the space or full-screen app on the Mac")
             }

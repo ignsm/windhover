@@ -16,11 +16,9 @@ extension AppModel {
         case .dragBegan(let place): beginDrag(at: place)
         case .drag(let place): drag(to: place)
         case .dragEnded: endDrag()
-        case .resizeBegan:
-            hands.zoomAtGrab = settings.magnifierOn ? nil : settings.zoom
-            hands.tiltAtGrab = settings.tiltDegrees
-        case .resize(let scale, let turn): resize(by: scale, turn: turn)
-        case .resizeEnded: endResize()
+        case .zoomBegan(let place): beginZoom(at: place)
+        case .zoom(let scale): zoom(to: scale)
+        case .zoomEnded: endZoom()
         case .swipe(let direction): wave(direction)
         }
     }

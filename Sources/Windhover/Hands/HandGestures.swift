@@ -6,7 +6,7 @@ struct HandGestures {
         case tap(SIMD2<Double>)
         case scrollBegan(SIMD2<Double>), scroll(from: SIMD2<Double>, to: SIMD2<Double>), scrollEnded
         case dragBegan(SIMD2<Double>), drag(SIMD2<Double>), dragEnded
-        case resizeBegan, resize(Double, turn: Double), resizeEnded
+        case zoomBegan(SIMD2<Double>), zoom(Double), zoomEnded
         case swipe(Int)
     }
 
@@ -28,7 +28,7 @@ struct HandGestures {
         case press(since: Double, from: SIMD2<Double>, at: SIMD2<Double>)
         case scroll(at: SIMD2<Double>)
         case drag(at: SIMD2<Double>)
-        case resize(startGap: Double)
+        case zoom(startGap: Double)
     }
 
     private enum Seen { case held(SIMD2<Double>), released, missing, gone }
@@ -42,7 +42,7 @@ struct HandGestures {
 
     var stage: Stage {
         switch mode {
-        case .idle, .resize: .aiming
+        case .idle, .zoom: .aiming
         case .press, .scroll: .pressed
         case .drag: .dragging
         }
@@ -60,7 +60,7 @@ struct HandGestures {
             }
             return begin(tight, near: near, blobs: blobs, time: time, headIsTurning: headIsTurning)
         case .press(let since, let from, let place):
-            if secondHandJoined(tight, time) { return [.resizeBegan] }
+            if let centre = secondHandJoined(tight, time) { return [.zoomBegan(centre)] }
             switch look(for: place, near: near, time: time) {
             case .missing: return []
             case .gone: return end([], time)
@@ -78,7 +78,7 @@ struct HandGestures {
                 return [.dragBegan(point)]
             }
         case .scroll(let place):
-            if secondHandJoined(tight, time) { return [.scrollEnded, .resizeBegan] }
+            if let centre = secondHandJoined(tight, time) { return [.scrollEnded, .zoomBegan(centre)] }
             switch look(for: place, near: near, time: time) {
             case .missing: return []
             case .gone, .released: return end([.scrollEnded], time)
@@ -88,7 +88,7 @@ struct HandGestures {
                 return [.scroll(from: place, to: point)]
             }
         case .drag(let place):
-            if secondHandJoined(tight, time) { return [.dragEnded, .resizeBegan] }
+            if let centre = secondHandJoined(tight, time) { return [.dragEnded, .zoomBegan(centre)] }
             switch look(for: place, near: near, time: time) {
             case .missing: return []
             case .gone, .released: return end([.dragEnded], time)
@@ -97,8 +97,8 @@ struct HandGestures {
                 mode = .drag(at: point)
                 return [.drag(point)]
             }
-        case .resize(let startGap):
-            return resize(startGap, near.filter { $0.pinchGap < Self.loosePinch }, time)
+        case .zoom(let startGap):
+            return zoom(startGap, near.filter { $0.pinchGap < Self.loosePinch }, time)
         }
     }
 
@@ -125,8 +125,8 @@ struct HandGestures {
         }
         let span = Self.span(tight)
         guard span.gap > 0.05 else { return [] }
-        mode = .resize(startGap: span.gap)
-        return [.resizeBegan]
+        mode = .zoom(startGap: span.gap)
+        return [.zoomBegan(span.centre)]
     }
 
     private mutating func look(for place: SIMD2<Double>, near: [Hand], time: Double) -> Seen {
@@ -148,35 +148,34 @@ struct HandGestures {
         return events
     }
 
-    private mutating func secondHandJoined(_ tight: [Hand], _ time: Double) -> Bool {
+    private mutating func secondHandJoined(_ tight: [Hand], _ time: Double) -> SIMD2<Double>? {
         guard tight.count >= 2 else {
             candidate = nil
-            return false
+            return nil
         }
         let count = (candidate?.two == true ? candidate?.count ?? 0 : 0) + 1
         candidate = (true, count)
         let span = Self.span(tight)
-        guard count >= Self.framesToBegin, span.gap > 0.05 else { return false }
+        guard count >= Self.framesToBegin, span.gap > 0.05 else { return nil }
         candidate = nil
-        mode = .resize(startGap: span.gap)
+        mode = .zoom(startGap: span.gap)
         lastSeen = time
-        return true
+        return span.centre
     }
 
-    private mutating func resize(_ startGap: Double, _ held: [Hand], _ time: Double) -> [Event] {
+    private mutating func zoom(_ startGap: Double, _ held: [Hand], _ time: Double) -> [Event] {
         guard held.count >= 2 else {
             guard time - lastSeen > Self.lostSeconds else { return [] }
             waitsForRelease = true
-            return end([.resizeEnded], time)
+            return end([.zoomEnded], time)
         }
         lastSeen = time
         let span = Self.span(held)
-        return [.resize(span.gap / startGap, turn: span.angle)]
+        return [.zoom(span.gap / startGap)]
     }
 
-    private static func span(_ hands: [Hand]) -> (gap: Double, angle: Double) {
-        let pair = [hands[0].pinchPoint, hands[1].pinchPoint].sorted { $0.x < $1.x }
-        let line = pair[1] - pair[0]
-        return (simd_length(line), atan2(line.y, line.x))
+    private static func span(_ hands: [Hand]) -> (gap: Double, centre: SIMD2<Double>) {
+        let first = hands[0].pinchPoint, second = hands[1].pinchPoint
+        return (simd_distance(first, second), (first + second) / 2)
     }
 }

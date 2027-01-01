@@ -81,12 +81,12 @@ final class HandGestureTests: XCTestCase {
         XCTAssertEqual(waved, [])
     }
 
-    func testAfterResizeTheRemainingHandDoesNotClickOrScroll() {
+    func testAfterZoomTheRemainingHandDoesNotClickOrScroll() {
         var gestures = HandGestures()
         let both = [hand(at: SIMD2(0.2, 0.3), pinched: true), hand(at: SIMD2(0.8, 0.3), pinched: true)]
-        XCTAssertEqual(run(&gestures, Array(repeating: both, count: 4)).first, .resizeBegan)
+        guard case .zoomBegan? = run(&gestures, Array(repeating: both, count: 4)).first else { return XCTFail("no zoom") }
         let one = (0..<20).map { [hand(at: SIMD2(0.2, 0.3 + Double($0) * 0.02), pinched: true)] }
-        XCTAssertEqual(run(&gestures, one, from: 1), [.resizeEnded])
+        XCTAssertEqual(run(&gestures, one, from: 1), [.zoomEnded])
     }
 
     func testPinchPointMapsToTheDesktopUnderIt() {
@@ -102,27 +102,17 @@ final class HandGestureTests: XCTestCase {
         XCTAssertNil(map.desktopPoint(camera: SIMD2(1.2, 0.5), heightShare: 0.625))
     }
 
-    func testTwoPinchedHandsPulledApartGrowTheScreen() {
+    func testTwoPinchedHandsPulledApartZoomWhatIsBetweenThem() {
         var gestures = HandGestures()
         let frames = (0..<8).map { index -> [Hand] in
             let spread = 0.1 + Double(max(index - 2, 0)) * 0.02
             return [hand(at: SIMD2(0.5 - spread, 0.3), pinched: true), hand(at: SIMD2(0.5 + spread, 0.3), pinched: true)]
         }
         let events = run(&gestures, frames)
-        XCTAssertEqual(events.first, .resizeBegan)
-        guard case .resize(let scale, let turn)? = events.last else { return XCTFail("no resize") }
-        XCTAssertEqual(turn, 0, accuracy: 0.001)
+        guard case .zoomBegan(let centre)? = events.first else { return XCTFail("no zoom") }
+        XCTAssertEqual(centre.x, 0.5, accuracy: 0.05)
+        guard case .zoom(let scale)? = events.last else { return XCTFail("no zoom") }
         XCTAssertEqual(scale, 0.4 / 0.2, accuracy: 0.05)
-    }
-
-    func testRaisingOneHandAndLoweringTheOtherTurnsTheScreen() {
-        var gestures = HandGestures()
-        let frames = (0..<8).map { index -> [Hand] in
-            let lift = Double(max(index - 2, 0)) * 0.02
-            return [hand(at: SIMD2(0.4, 0.3 + lift), pinched: true), hand(at: SIMD2(0.6, 0.3 - lift), pinched: true)]
-        }
-        guard case .resize(_, let turn)? = run(&gestures, frames).last else { return XCTFail("no resize") }
-        XCTAssertEqual(turn, -atan2(0.2, 0.2), accuracy: 0.05)
     }
 
     func testOpenHandWaveSwitchesScreenOnce() {
