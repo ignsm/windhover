@@ -12,7 +12,8 @@ final class GlassesPresenter {
     private let hud: HUDOverlay?
     private let recordingMark: MTLTexture?
     let handMask: HandMask?
-    let levelBar: LevelBar?
+    let aimMark: AimMark?
+    private let pointer = OSAllocatedUnfairLock(uncheckedState: PointerMap())
     let recorder: FrameRecorder?
     private let config = OSAllocatedUnfairLock(initialState: RenderConfig())
     let published = OSAllocatedUnfairLock(initialState: DiagnosticsSnapshot())
@@ -32,10 +33,11 @@ final class GlassesPresenter {
         recordingMark = RecordingMark.makeTexture(device: renderer.device)
         recorder = FrameRecorder(device: renderer.device)
         handMask = HandMask(device: renderer.device)
-        levelBar = LevelBar(device: renderer.device)
+        aimMark = AimMark(device: renderer.device)
     }
 
     var diagnostics: DiagnosticsSnapshot { published.withLock { $0 } }
+    var pointerMap: PointerMap { pointer.withLockUnchecked { $0 } }
 
     var pixelSize: (width: Int, height: Int) {
         let size = config.withLock { $0.displaySize }
@@ -127,6 +129,14 @@ final class GlassesPresenter {
         frame.screens = zip(result.mappings, textures).map {
             Renderer.Screen(mapping: $0.tilted(by: tilt, around: centre), source: current.blank ? nil : $1)
         }
+        var map = PointerMap(displaySize: centre * 2)
+        if showsDesktop, !current.blank {
+            map.screens = frame.screens.indices.map {
+                PointerMap.Screen(mapping: frame.screens[$0].mapping, textureSize: sources[$0].textureSize,
+                                  displayID: captures[$0].displayID)
+            }
+        }
+        pointer.withLockUnchecked { $0 = map }
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness(texelsPerPixel: result.texelsPerPixel))
         let cutout = current.settings.showHands && !current.blank ? handMask?.cutout : nil
@@ -139,7 +149,7 @@ final class GlassesPresenter {
         let target = update.drawable.texture
         let clean = frame
         let showsHUD = current.settings.showHUD || isFlashing
-        let level = showsHUD ? nil : levelBar?.texture(displayWidth: target.width, displayHeight: target.height)
+        let level = showsHUD ? nil : aimMark?.texture(on: map)
         frame.hud = showsHUD ? hud?.texture : level?.texture ?? (recorder?.isRecording == true ? recordingMark : nil)
         if let level { frame.hudOrigin = level.origin }
         renderer.encode(frame, into: target, commandBuffer: commandBuffer)

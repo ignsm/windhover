@@ -1,11 +1,10 @@
+import CoreGraphics
 import Foundation
 
 struct HandSession {
     var gestures = HandGestures()
     var log = HandLog()
-    var heldLevel: GlassesLevel?
-    var shownLevel: LevelBar.Level?
-    var pendingSteps = 0
+    var heightShare = 0.625
     var zoomAtGrab: Double?
     var zoomPreview: Double?
     var tiltAtGrab: Double?
@@ -14,5 +13,6 @@ struct HandSession {
     var turnAtGrab: Double?
     var isTurning = false
     var scrollRemainder = SIMD2<Double>(0, 0)
-    var hidesLevel: Task<Void, Never>?
+    var dragPoint: CGPoint?
+    var lastClick: (time: Double, point: CGPoint)?
 }

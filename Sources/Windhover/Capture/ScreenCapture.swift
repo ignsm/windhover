@@ -17,6 +17,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         var frameCount = 0
         var lastFrameTime = 0.0
         var pointSize = SIMD2<Double>(1, 1)
+        var displayID: CGDirectDisplayID = 0
         var source: ObjectIdentifier?
     }
 
@@ -38,6 +39,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     @MainActor var isRunning: Bool { stream != nil }
     var latestFrame: SurfaceFrame? { state.withLockUnchecked { $0.frame } }
     var pointSize: SIMD2<Double> { state.withLockUnchecked { $0.pointSize } }
+    var displayID: CGDirectDisplayID { state.withLockUnchecked { $0.displayID } }
     var lastFrameTime: Double { state.withLockUnchecked { $0.lastFrameTime } }
 
     func takeFrameCount() -> Int {
@@ -108,6 +110,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         state.withLockUnchecked {
             $0 = State(frame: $0.frame, pointSize: SIMD2(Double(display.width), Double(display.height)),
+                       displayID: display.displayID,
                        source: ObjectIdentifier(stream))
         }
         startingStream = stream
