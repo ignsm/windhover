@@ -194,4 +194,11 @@ final class GlassesCaptureTests: XCTestCase {
                                                        flags: 0, bufferList: buffer.audioBufferList)
         return made
     }
+
+    func testStopCaptureEndsTheVideoAndKeepsTheScreen() {
+        var parser = VoiceCommandParser(language: .english)
+        XCTAssertEqual(parser.consume("glasses stop capture"), [.stopRecording])
+        var filming = VoiceCommandParser(language: .russian)
+        XCTAssertEqual(filming.consume("очки останови съёмку"), [.stopRecording])
+    }
 }

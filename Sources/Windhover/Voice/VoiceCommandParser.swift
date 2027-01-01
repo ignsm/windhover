@@ -30,7 +30,7 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
             (.recentre, ["recenter", "re-center", "center", "centre"]),
             (.toggleStabilization, ["stabilization", "stabilisation", "stabilize"]),
             (.screenshot, ["screenshot", "screen shot", "snapshot", "take a picture"]),
-            (.toggleRecording, ["record", "video"]),
+            (.toggleRecording, ["record", "video", "capture", "filming", "clip"]),
             (.stop, ["stop", "hide"]),
             (.start, ["start", "show"]),
         ]
@@ -40,7 +40,7 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
             (.recentre, ["центр", "по центру", "сброс", "ресентер", "рисентер", "ресентр", "рецентр"]),
             (.toggleStabilization, ["стабилизац"]),
             (.screenshot, ["скриншот", "снимок", "сфотографируй"]),
-            (.toggleRecording, ["запись", "запис", "запиш", "видео"]),
+            (.toggleRecording, ["запись", "запис", "запиш", "видео", "съёмк", "съемк", "ролик"]),
             (.stop, ["стоп", "скрой", "выключи", "останови", "заверши", "хватит"]),
             (.start, ["старт", "покажи", "включи", "начни", "начать"]),
         ]
