@@ -33,7 +33,8 @@ struct HandGestures {
     private var wave = WaveDetector()
     private var waitsForRelease = false
 
-    mutating func update(hands: [Hand], time: Double, headIsTurning: Bool = false) -> [Event] {
+    mutating func update(hands: [Hand], blobs: [SIMD2<Double>]? = nil, time: Double,
+                         headIsTurning: Bool = false) -> [Event] {
         let near = hands.filter { $0.size >= Self.smallestHand }
         let tight = near.filter { $0.pinchGap < Self.tightPinch }
         let held = near.filter { $0.pinchGap < Self.loosePinch }
@@ -43,7 +44,7 @@ struct HandGestures {
                 waitsForRelease = !held.isEmpty
                 return []
             }
-            return begin(pinching: tight, near: near, time: time, headIsTurning: headIsTurning)
+            return begin(pinching: tight, near: near, blobs: blobs, time: time, headIsTurning: headIsTurning)
         case .level(let kind, let anchor, let place):
             return adjust(kind, anchor, place, tight: tight, held: held, time: time, headIsTurning: headIsTurning)
         case .resize(let startGap, let startAngle):
@@ -53,14 +54,15 @@ struct HandGestures {
         }
     }
 
-    private mutating func begin(pinching: [Hand], near: [Hand], time: Double, headIsTurning: Bool) -> [Event] {
+    private mutating func begin(pinching: [Hand], near: [Hand], blobs: [SIMD2<Double>]?, time: Double,
+                                headIsTurning: Bool) -> [Event] {
         guard let wanted = Self.mode(for: pinching) else {
             candidate = nil
             guard !headIsTurning else {
                 wave.forget()
                 return []
             }
-            return wave.update(near: near, time: time).map { [.swipe($0)] } ?? []
+            return wave.update(near: near, blobs: blobs, time: time).map { [.swipe($0)] } ?? []
         }
         wave.forget()
         guard isSteady(wanted) else { return [] }
@@ -74,7 +76,7 @@ struct HandGestures {
     }
 
     private mutating func isSteady(_ wanted: Mode) -> Bool {
-        let count = candidate.map { Self.sameKind($0.mode, wanted) ? $0.count + 1 : 1 } ?? 1
+        let count = candidate.map { Self.sameKind($0.mode, wanted) && Self.isStill($0.mode, wanted) ? $0.count + 1 : 1 } ?? 1
         candidate = (wanted, count)
         guard count >= Self.framesToBegin else { return false }
         candidate = nil
@@ -178,6 +180,13 @@ struct HandGestures {
         let pair = [hands[0].pinchPoint, hands[1].pinchPoint].sorted { $0.x < $1.x }
         let line = pair[1] - pair[0]
         return (simd_length(line), atan2(line.y, line.x))
+    }
+
+    private static func isStill(_ one: Mode, _ other: Mode) -> Bool {
+        switch (one, other) {
+        case (.level(_, _, let a), .level(_, _, let b)): abs(a.x - b.x) < 0.012
+        default: true
+        }
     }
 
     private static func sameKind(_ one: Mode, _ other: Mode) -> Bool {

@@ -6,6 +6,7 @@ import Vision
 final class HandTracker {
     struct Look {
         var hands: [Hand]
+        var blobs: [SIMD2<Double>]
         var heightShare: Double
         var person: CVPixelBuffer?
         var picture: SurfaceFrame
@@ -19,10 +20,12 @@ final class HandTracker {
         var seen = 0
         var lastLook = 0.0
         var lastNear = 0.0
+        var lastPicture = 0.0
     }
 
     private static let looksPerSecond = 30.0
     private static let holdSeconds = 0.5
+    private static let stallSeconds = 2.0
 
     var onLook: ((Look) -> Void)?
     private let queue = DispatchQueue(label: "windhover.hands", qos: .userInitiated)
@@ -32,6 +35,7 @@ final class HandTracker {
 
     func set(isOn: Bool, cutsOut: Bool) {
         state.withLock {
+            if isOn, !$0.isOn { $0.lastPicture = CACurrentMediaTime() }
             $0.isOn = isOn
             $0.cutsOut = cutsOut
         }
@@ -41,6 +45,28 @@ final class HandTracker {
         state.withLock { CACurrentMediaTime() - $0.lastLook < 1 ? $0.seen : nil }
     }
 
+    enum Stall: String {
+        case camera, recognition
+    }
+
+    var stall: Stall? {
+        let time = CACurrentMediaTime()
+        return state.withLock {
+            guard $0.isOn else { return nil }
+            if time - $0.lastPicture > Self.stallSeconds { return .camera }
+            return $0.isBusy && time - $0.lastLook > Self.stallSeconds ? .recognition : nil
+        }
+    }
+
+    func recover() {
+        let time = CACurrentMediaTime()
+        state.withLock {
+            $0.isBusy = false
+            $0.lastPicture = time
+            $0.lastLook = time
+        }
+    }
+
     func afterPendingLooks(_ work: @escaping () -> Void) {
         queue.async(execute: work)
     }
@@ -48,6 +74,7 @@ final class HandTracker {
     func process(_ picture: CVPixelBuffer, frame: SurfaceFrame) {
         let time = CACurrentMediaTime()
         guard let wantsOutline = state.withLock({ state -> Bool? in
+            state.lastPicture = time
             guard state.isOn, !state.isBusy, time - state.lastLook >= 0.9 / Self.looksPerSecond else { return nil }
             state.isBusy = true
             state.lastLook = time
@@ -60,6 +87,7 @@ final class HandTracker {
             try? handler.perform([pose])
             let tall = Double(CVPixelBufferGetHeight(picture)) / Double(max(CVPixelBufferGetWidth(picture), 1))
             let hands = (pose.results ?? []).compactMap { Hand($0, heightShare: tall) }
+            let blobs = (pose.results ?? []).compactMap { Hand.blob($0, heightShare: tall) }
             let near = hands.filter { $0.size >= HandGestures.smallestHand }.count
             var person: CVPixelBuffer?
             if near > 0 ? state.withLock({ $0.cutsOut }) : wantsOutline {
@@ -75,7 +103,7 @@ final class HandTracker {
                 if near > 0 { state.lastNear = time }
                 return state.isOn
             }
-            if stillOn { onLook?(Look(hands: hands, heightShare: tall, person: person, picture: frame, time: time)) }
+            if stillOn { onLook?(Look(hands: hands, blobs: blobs, heightShare: tall, person: person, picture: frame, time: time)) }
         }
     }
 }
@@ -89,6 +117,13 @@ extension Hand {
         [.littleMCP, .littlePIP, .littleDIP, .littleTip],
     ]
     private static let needed: [VNHumanHandPoseObservation.JointName] = [.wrist, .thumbTip, .indexTip, .middleMCP]
+
+    static func blob(_ observation: VNHumanHandPoseObservation, heightShare: Double) -> SIMD2<Double>? {
+        let seen = ((try? observation.recognizedPoints(.all)) ?? [:]).values.filter { $0.confidence > 0.1 }
+        guard seen.count >= 4 else { return nil }
+        let sum = seen.reduce(SIMD2<Double>(0, 0)) { $0 + SIMD2($1.location.x, (1 - $1.location.y) * heightShare) }
+        return sum / Double(seen.count)
+    }
 
     init?(_ observation: VNHumanHandPoseObservation, heightShare: Double) {
         guard let points = try? observation.recognizedPoints(.all) else { return nil }

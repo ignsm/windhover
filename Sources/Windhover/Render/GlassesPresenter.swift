@@ -130,8 +130,8 @@ final class GlassesPresenter {
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness(texelsPerPixel: result.texelsPerPixel))
         let cutout = current.settings.showHands && !current.blank ? handMask?.cutout : nil
-        let room = cutout?.picture ?? (current.settings.showsRoom && !current.blank ? camera.latestFrame : nil)
-        frame.backdrop = room?.texture
+        let room = current.settings.showsRoom && !current.blank ? camera.latestFrame : nil
+        frame.backdrop = cutout?.picture ?? room?.texture
         frame.backdropOpacity = current.settings.showsRoom ? Float(result.turnedAway) : 0
         frame.handMask = cutout?.region
         frame.personMask = cutout?.person
