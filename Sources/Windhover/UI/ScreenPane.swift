@@ -31,14 +31,14 @@ struct ScreenPane: View {
         if VirtualDisplays.isAvailable { ScreensSection(model: model) }
 
         Section {
+            VStack(alignment: .leading, spacing: 6) {
+                LabeledContent("Screen size", value: sizeValue)
+                Slider(value: $model.settings.zoom, in: Settings.zoomRange)
+                    .disabled(model.settings.magnifierOn)
+            }
             if model.settings.isSeparate {
-                SeparateSizeRow(model: model)
+                SeparateResolutionRow(model: model)
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    LabeledContent("Screen size", value: sizeValue)
-                    Slider(value: $model.settings.zoom, in: Settings.zoomRange)
-                        .disabled(model.settings.magnifierOn)
-                }
                 LabeledContent("Largest size with the whole desktop in view") {
                     Button("Fit Desktop", action: model.fitZoomToView)
                         .disabled(!model.isShowing || model.settings.content != .desktop)
@@ -58,7 +58,7 @@ struct ScreenPane: View {
             Text("Size")
         } footer: {
             Text(model.settings.isSeparate
-                ? "A smaller screen has fewer points: text keeps its size and stays sharp."
+                ? "Text is not rescaled when the size matches the resolution. A lower resolution makes everything larger."
                 : "Smaller looks farther away. 100% is the sharpest.")
         }
 

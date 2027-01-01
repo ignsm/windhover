@@ -17,7 +17,7 @@ extension AppModel {
                                        slots: arrangedPlan.slots, manageMirroring: settings.manageMirroring)
             return
         }
-        let size = SeparateScreen.size(share: settings.separateShare, panel: panelSize(of: glasses))
+        let size = SeparateScreen.size(share: settings.separateResolution, panel: panelSize(of: glasses))
         try GlassesDisplay.arrange(glasses: glasses, mac: mac, row: virtualDisplays.all, slots: arrangedPlan.slots,
                                    size: size, manageMirroring: settings.manageMirroring)
     }

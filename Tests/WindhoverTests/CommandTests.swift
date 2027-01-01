@@ -83,6 +83,7 @@ final class CommandTests: XCTestCase {
         settings.roomAfterHiddenShare = 0.5
         settings.mainScreenPosition = .right
         settings.mainScreen = .separate
+        settings.separateResolution = 0.8
         settings.magnifierOn = true
         settings.magnifierZoom = 1.75
         settings.leanIn = true
@@ -123,8 +124,8 @@ final class CommandTests: XCTestCase {
             XCTAssertEqual(size.width.truncatingRemainder(dividingBy: 2), 0)
             XCTAssertEqual(size.width / size.height, 1.6, accuracy: 0.01)
         }
-        XCTAssertEqual(SeparateScreen.share(forZoom: 0.93), 0.9)
-        XCTAssertEqual(SeparateScreen.share(forZoom: 0.3), 0.5)
+        XCTAssertEqual(SeparateScreen.share(nearest: 0.93), 0.9)
+        XCTAssertEqual(SeparateScreen.share(nearest: 0.3), 0.5)
     }
 
     func testMacCopyKeepsItsZoom() {
@@ -132,5 +133,6 @@ final class CommandTests: XCTestCase {
         settings.zoom = 0.7
         XCTAssertEqual(settings.effectiveZoom, 0.7)
         XCTAssertFalse(settings.displayPlan.isSeparate)
+        XCTAssertEqual(settings.pictureScale, 0.7)
     }
 }

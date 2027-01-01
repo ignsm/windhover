@@ -5,6 +5,7 @@ struct Settings: Codable, Equatable {
     var screenCount = 1
     var mainScreenPosition = MainScreenPosition.centre
     var mainScreen = MainScreenSource.macCopy
+    var separateResolution = 1.0
     var magnifierOn = false
     var magnifierZoom = 1.5
     var trackingMode = TrackingMode.threeDoF
@@ -51,7 +52,7 @@ struct Settings: Codable, Equatable {
     static let magnifierRange = 1.25...2.0
     static let referenceDistance = 2.0
 
-    var effectiveZoom: Double { magnifierOn ? magnifierZoom : (isSeparate ? 1 : zoom) }
+    var effectiveZoom: Double { magnifierOn ? magnifierZoom : zoom }
 
     var distanceMetres: Double { Self.referenceDistance / effectiveZoom }
 
@@ -99,22 +100,6 @@ struct Settings: Codable, Equatable {
     var usesHands: Bool { showHands || handGestures }
     var usesCamera: Bool { showsRoom || usesHands }
 
-    struct CapturePlan: Equatable {
-        var isDesktop: Bool
-        var nativeScale: Bool
-        var showCursor: Bool
-    }
-
-    var capturePlan: CapturePlan {
-        let nativeScale: Bool
-        switch captureScale {
-        case .auto: nativeScale = abs(effectiveZoom - 1) > 0.02
-        case .points: nativeScale = false
-        case .native: nativeScale = true
-        }
-        return CapturePlan(isDesktop: content == .desktop, nativeScale: nativeScale, showCursor: showCursor)
-    }
-
     var activeStabilization: StabilizationParams {
         stabilizationEnabled ? presetStabilization : .off
     }
@@ -141,6 +126,7 @@ struct Settings: Codable, Equatable {
         screenCount = min(max(value(.screenCount, d.screenCount), 1), Self.maximumScreenCount)
         mainScreenPosition = value(.mainScreenPosition, d.mainScreenPosition)
         mainScreen = value(.mainScreen, d.mainScreen)
+        separateResolution = SeparateScreen.share(nearest: value(.separateResolution, d.separateResolution))
         trackingMode = value(.trackingMode, d.trackingMode)
         preset = value(.preset, d.preset)
         leanIn = value(.leanIn, trackingMode == .sixDoF)

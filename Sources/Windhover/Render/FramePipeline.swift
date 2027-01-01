@@ -151,7 +151,7 @@ struct FramePipeline {
         layout.diagonalFOVDegrees = settings.diagonalFOVDegrees
         layout.textureSize = screen.textureSize
         layout.pointSize = screen.pointSize
-        layout.zoom = settings.effectiveZoom
+        layout.zoom = settings.pictureScale
         layout.distance = settings.distanceMetres
         layout.projection = settings.projection
         layout.rollCompensation = settings.rollCompensation

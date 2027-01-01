@@ -8,8 +8,8 @@ enum SeparateScreen {
     static let shares = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5]
     static let panel = CGSize(width: 1920, height: 1200)
 
-    static func share(forZoom zoom: Double) -> Double {
-        shares.min { abs($0 - zoom) < abs($1 - zoom) } ?? 1
+    static func share(nearest wanted: Double) -> Double {
+        shares.min { abs($0 - wanted) < abs($1 - wanted) } ?? 1
     }
 
     static func size(share: Double, panel: CGSize = panel) -> CGSize {

@@ -33,20 +33,19 @@ struct ScreensSection: View {
     }
 }
 
-struct SeparateSizeRow: View {
+struct SeparateResolutionRow: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        Picker("Screen size", selection: $model.settings.separateShare) {
+        Picker("Resolution", selection: $model.settings.separateResolution) {
             ForEach(SeparateScreen.shares, id: \.self) { share in
                 Text(label(share)).tag(share)
             }
         }
-        .disabled(model.settings.magnifierOn)
     }
 
     private func label(_ share: Double) -> String {
         let size = SeparateScreen.size(share: share)
-        return "\(Int((share * 100).rounded()))% · \(Int(size.width)) × \(Int(size.height))"
+        return "\(Int(size.width)) × \(Int(size.height)) · exact at \(Int((share * 100).rounded()))%"
     }
 }

@@ -48,7 +48,7 @@ extension AppModel {
             return
         }
         if settings.trackingMode != old.trackingMode { reopenTracker() }
-        if settings.isSeparate, settings.separateShare != old.separateShare { Task { await resizeSeparateScreens() } }
+        if settings.isSeparate, settings.separateResolution != old.separateResolution { Task { await resizeSeparateScreens() } }
         if settings.capturePlan != old.capturePlan { Task { await syncCapture() } }
         if settings.usesCamera != old.usesCamera || settings.showHands != old.showHands
             || settings.handGestures != old.handGestures { syncCamera() }
