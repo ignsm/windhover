@@ -160,7 +160,7 @@ struct HandGestures {
         }
         lastSeen = time
         let span = Self.span(held)
-        return [.resize(span.gap / startGap, turn: span.angle - startAngle)]
+        return [.resize(span.gap / startGap, turn: span.angle)]
     }
 
     private static func mode(for pinching: [Hand]) -> Mode? {
