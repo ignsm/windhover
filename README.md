@@ -175,7 +175,7 @@ By default the app listens all the time and acts only after the wake word. It ca
 
 Off by default; turn it on in the **Hands** section. The camera in the glasses looks for your hands, on the Mac only.
 
-**Show my hands over the screen** cuts the hands out of the camera picture and draws them on top of the screen. The outline follows the finger joints, so it is soft, a little late, and shifted for things close to the face.
+**Show my hands over the screen** cuts the hands out of the camera picture and draws them on top of the screen. The outline comes from person segmentation near the tracked joints; it is a little late and shifted for things close to the face.
 
 **Control with hand gestures** reacts to a pinch, thumb and index finger together, made with the hand raised in front of the glasses:
 
@@ -183,8 +183,9 @@ Off by default; turn it on in the **Hands** section. The camera in the glasses l
 |---|---|
 | Pinch near the left edge, move up or down | Brightness of the glasses |
 | Pinch near the right edge, move up or down | Volume of the glasses |
+| Pinch in the middle, drag | Scroll what is under the pointer |
 | Pinch with both hands, pull apart or together | Screen size |
-| Wave an open hand left or right | Look at the next screen; Recenter returns to the main one |
+| Wave a hand left or right | Look at the next screen; Recenter returns to the main one |
 
 Brightness, volume and the wave need the screen fixed in the room. Gestures wait while you turn your head, and hands that look small to the camera, such as people further away, are ignored.
 

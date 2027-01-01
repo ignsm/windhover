@@ -4,29 +4,35 @@ import QuartzCore
 import Vision
 
 final class HandTracker {
+    struct Look {
+        var hands: [Hand]
+        var heightShare: Double
+        var person: CVPixelBuffer?
+        var picture: SurfaceFrame
+        var time: CFTimeInterval
+    }
+
     private struct State {
         var isBusy = false
         var isOn = false
+        var cutsOut = false
         var seen = 0
         var lastLook = 0.0
     }
 
     private static let looksPerSecond = 30.0
 
-    struct Look {
-        var hands: [Hand]
-        var heightShare: Double
-        var skin: SIMD3<Float>?
-        var time: CFTimeInterval
-    }
-
     var onLook: ((Look) -> Void)?
     private let queue = DispatchQueue(label: "windhover.hands", qos: .userInitiated)
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    var isOn: Bool {
-        get { state.withLock { $0.isOn } }
-        set { state.withLock { $0.isOn = newValue } }
+    var isOn: Bool { state.withLock { $0.isOn } }
+
+    func set(isOn: Bool, cutsOut: Bool) {
+        state.withLock {
+            $0.isOn = isOn
+            $0.cutsOut = cutsOut
+        }
     }
 
     var handsInView: Int? {
@@ -37,29 +43,36 @@ final class HandTracker {
         queue.async(execute: work)
     }
 
-    func process(_ picture: CVPixelBuffer) {
+    func process(_ picture: CVPixelBuffer, frame: SurfaceFrame) {
         let time = CACurrentMediaTime()
-        guard state.withLock({ state -> Bool in
-            guard state.isOn, !state.isBusy, time - state.lastLook >= 0.9 / Self.looksPerSecond else { return false }
+        guard let cutsOut = state.withLock({ state -> Bool? in
+            guard state.isOn, !state.isBusy, time - state.lastLook >= 0.9 / Self.looksPerSecond else { return nil }
             state.isBusy = true
             state.lastLook = time
-            return true
+            return state.cutsOut
         }) else { return }
         queue.async { [self] in
-            let request = VNDetectHumanHandPoseRequest()
-            request.maximumHandCount = 2
-            try? VNImageRequestHandler(cvPixelBuffer: picture).perform([request])
+            let pose = VNDetectHumanHandPoseRequest()
+            pose.maximumHandCount = 2
+            let handler = VNImageRequestHandler(cvPixelBuffer: picture)
+            try? handler.perform([pose])
             let tall = Double(CVPixelBufferGetHeight(picture)) / Double(max(CVPixelBufferGetWidth(picture), 1))
-            let hands = (request.results ?? []).compactMap { Hand($0, heightShare: tall) }
+            let hands = (pose.results ?? []).compactMap { Hand($0, heightShare: tall) }
+            let near = hands.filter { $0.size >= HandGestures.smallestHand }.count
+            var person: CVPixelBuffer?
+            if cutsOut, near > 0 {
+                let outline = VNGeneratePersonSegmentationRequest()
+                outline.qualityLevel = .balanced
+                outline.outputPixelFormat = kCVPixelFormatType_OneComponent8
+                try? handler.perform([outline])
+                person = outline.results?.first?.pixelBuffer
+            }
             let stillOn = state.withLock { state -> Bool in
                 state.isBusy = false
-                state.seen = hands.filter { $0.size >= HandGestures.smallestHand }.count
+                state.seen = near
                 return state.isOn
             }
-            guard stillOn else { return }
-            let near = hands.filter { $0.size >= HandGestures.smallestHand }
-            onLook?(Look(hands: hands, heightShare: tall, skin: SkinTone.sample(near, in: picture, heightShare: tall),
-                         time: time))
+            if stillOn { onLook?(Look(hands: hands, heightShare: tall, person: person, picture: frame, time: time)) }
         }
     }
 }

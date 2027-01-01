@@ -12,7 +12,7 @@ struct Uniforms {
     float monitorOpacity;
     int opaque;
     float4 backdropMap;
-    float4 hands;
+    float handsOpacity;
 };
 
 struct VertexOut {
@@ -94,6 +94,7 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
                                 texture2d<float> hud [[texture(1)]],
                                 texture2d<float> backdrop [[texture(2)]],
                                 texture2d<float> handMask [[texture(3)]],
+                                texture2d<float> personMask [[texture(4)]],
                                 sampler linearSampler [[sampler(0)]],
                                 sampler mipSampler [[sampler(1)]]) {
     float2 pixel = in.position.xy;
@@ -149,14 +150,13 @@ fragment float4 monitorFragment(VertexOut in [[stage_in]],
         color += backdrop.sample(linearSampler, uv, level(0)).rgb * (1.0 - covered) * u.backdropOpacity;
     }
 
-    if (u.hands.a > 0.0 && (u.opaque != 0 || covered > 0.0)) {
+    if (u.handsOpacity > 0.0 && (u.opaque != 0 || covered > 0.0)) {
         float2 uv = pixel / u.backdropMap.zw * u.backdropMap.xy + (1.0 - u.backdropMap.xy) * 0.5;
         float near = handMask.sample(linearSampler, uv, level(0)).r;
         if (near > 0.0) {
+            float person = smoothstep(0.35, 0.65, personMask.sample(linearSampler, uv, level(0)).r);
             float3 seen = backdrop.sample(linearSampler, uv, level(0)).rgb;
-            float2 chroma = seen.rg / max(seen.r + seen.g + seen.b, 0.05);
-            float skin = 1.0 - smoothstep(0.045, 0.09, distance(chroma, u.hands.xy));
-            color = mix(color, seen * max(covered, float(u.opaque != 0)), near * skin * u.hands.a);
+            color = mix(color, seen * max(covered, float(u.opaque != 0)), saturate(near * 2.0) * person * u.handsOpacity);
         }
     }
 
