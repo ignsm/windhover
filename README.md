@@ -183,9 +183,11 @@ Off by default; turn it on in the **Hands** section. The camera in the glasses l
 |---|---|
 | Pinch near the left edge, move up or down | Brightness of the glasses |
 | Pinch near the right edge, move up or down | Volume of the glasses |
-| Pinch in the middle, drag | Scroll what is under the pointer |
+| Pinch in the middle, drag up or down | Scroll what is under the pointer |
+| Pinch in the middle, drag right or left | Zoom the page in or out (⌘+ and ⌘−) |
 | Pinch with both hands, pull apart or together | Screen size |
-| Wave a hand left or right | Look at the next screen; Recenter returns to the main one |
+| Pinch with both hands, raise one and lower the other | Tilt of the screen |
+| Wave a hand left or right | Next screen; with one screen, the next space or full-screen app on the Mac |
 
 Brightness, volume and the wave need the screen fixed in the room. Gestures wait while you turn your head, and hands that look small to the camera, such as people further away, are ignored.
 

@@ -18,9 +18,11 @@ final class HandTracker {
         var cutsOut = false
         var seen = 0
         var lastLook = 0.0
+        var lastNear = 0.0
     }
 
     private static let looksPerSecond = 30.0
+    private static let holdSeconds = 0.5
 
     var onLook: ((Look) -> Void)?
     private let queue = DispatchQueue(label: "windhover.hands", qos: .userInitiated)
@@ -45,11 +47,11 @@ final class HandTracker {
 
     func process(_ picture: CVPixelBuffer, frame: SurfaceFrame) {
         let time = CACurrentMediaTime()
-        guard let cutsOut = state.withLock({ state -> Bool? in
+        guard let wantsOutline = state.withLock({ state -> Bool? in
             guard state.isOn, !state.isBusy, time - state.lastLook >= 0.9 / Self.looksPerSecond else { return nil }
             state.isBusy = true
             state.lastLook = time
-            return state.cutsOut
+            return state.cutsOut && time - state.lastNear < Self.holdSeconds
         }) else { return }
         queue.async { [self] in
             let pose = VNDetectHumanHandPoseRequest()
@@ -60,7 +62,7 @@ final class HandTracker {
             let hands = (pose.results ?? []).compactMap { Hand($0, heightShare: tall) }
             let near = hands.filter { $0.size >= HandGestures.smallestHand }.count
             var person: CVPixelBuffer?
-            if cutsOut, near > 0 {
+            if near > 0 ? state.withLock({ $0.cutsOut }) : wantsOutline {
                 let outline = VNGeneratePersonSegmentationRequest()
                 outline.qualityLevel = .balanced
                 outline.outputPixelFormat = kCVPixelFormatType_OneComponent8
@@ -70,6 +72,7 @@ final class HandTracker {
             let stillOn = state.withLock { state -> Bool in
                 state.isBusy = false
                 state.seen = near
+                if near > 0 { state.lastNear = time }
                 return state.isOn
             }
             if stillOn { onLook?(Look(hands: hands, heightShare: tall, person: person, picture: frame, time: time)) }

@@ -42,7 +42,7 @@ struct Settings: Codable, Equatable {
     var shortcuts: [String: KeyCombo] = [:]
 
     static let zoomRange = 0.25...1.0
-    static let tiltRange = -5.0...5.0
+    static let tiltRange = -15.0...15.0
     static let sharpnessWhenShrunk = 0.75
     static let roomAfterRange = 0.1...0.65
     static let maximumScreenCount = 1 + VirtualDisplays.maximumCount

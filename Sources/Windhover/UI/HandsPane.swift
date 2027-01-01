@@ -30,11 +30,15 @@ struct HandsPane: View {
                 GestureRow(symbol: "speaker.wave.2", title: "Volume",
                            how: "Pinch near the right edge and move up or down")
                 GestureRow(symbol: "arrow.up.and.down", title: "Scroll",
-                           how: "Pinch in the middle and drag. The page under the pointer follows the hand")
+                           how: "Pinch in the middle and drag up or down. The page under the pointer follows the hand")
+                GestureRow(symbol: "plus.magnifyingglass", title: "Page zoom",
+                           how: "Pinch in the middle and drag right to zoom in, left to zoom out")
                 GestureRow(symbol: "arrow.up.left.and.arrow.down.right", title: "Screen size",
                            how: "Pinch with both hands and pull them apart or together")
-                GestureRow(symbol: "hand.wave", title: "Next screen",
-                           how: "Wave a hand left or right, like a swipe between spaces. Recenter returns to the main screen")
+                GestureRow(symbol: "rotate.right", title: "Tilt",
+                           how: "Pinch with both hands, then raise one and lower the other")
+                GestureRow(symbol: "hand.wave", title: "Next screen or space",
+                           how: "Wave a hand left or right. With one screen it switches the space or full-screen app on the Mac")
             }
         }
     }

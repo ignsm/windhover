@@ -144,6 +144,7 @@ final class AppModel {
         config.recentreToken = recentreToken
         config.focusSlot = focusSlot
         if let zoom = hands.zoomPreview { config.settings.zoom = zoom }
+        if let tilt = hands.tiltPreview { config.settings.tiltDegrees = tilt }
         config.blank = isWarmingUp
         presenter?.update(config)
     }
