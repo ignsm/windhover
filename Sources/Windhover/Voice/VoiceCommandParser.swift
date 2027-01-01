@@ -1,7 +1,7 @@
 import Foundation
 
 extension AppCommand {
-    static let spoken: [AppCommand] = [.recentre, .zoomIn, .zoomOut, .toggleStabilization, .stop, .start, .screenshot,
+    static let spoken: [AppCommand] = [.recentre, .zoomIn, .zoomOut, .toggleStabilization, .start, .screenshot,
                                        .toggleRecording]
 }
 
@@ -49,7 +49,7 @@ enum VoiceLanguage: String, Codable, CaseIterable, Identifiable {
 
     func examples(wakeWord: String) -> [(command: AppCommand, phrase: String)] {
         let wake = self.wakeWord(custom: wakeWord)
-        return phrases.map { ($0.command, "\(wake), \($0.words[0])") }
+        return phrases.filter { $0.command != .stop }.map { ($0.command, "\(wake), \($0.words[0])") }
     }
 }
 
@@ -132,7 +132,7 @@ struct VoiceCommandParser {
                 if earlier || longer == true { verb = (range, entry.command) }
             }
         }
-        guard namesRecording else { return verb?.command }
+        guard namesRecording else { return verb?.command == .stop ? nil : verb?.command }
         switch verb?.command {
         case .stop: return .stopRecording
         case .start: return .startRecording

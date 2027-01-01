@@ -44,7 +44,7 @@ final class VoiceCommandParserTests: XCTestCase {
         XCTAssertEqual(parser.consume("Очки, по центру"), [.recentre])
         XCTAssertEqual(parser.consume("Очки, по центру. Очки дальше"), [.zoomOut])
         XCTAssertEqual(parser.consume("Очки, по центру. Очки дальше очки ближе очки стабилизацию очки стоп"),
-                       [.zoomIn, .toggleStabilization, .stop])
+                       [.zoomIn, .toggleStabilization])
     }
 
     func testEveryCommandHasAnExampleInBothLanguages() {
