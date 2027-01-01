@@ -13,7 +13,14 @@ final class HandTracker {
 
     private static let looksPerSecond = 30.0
 
-    var onHands: (([Hand], Double, CFTimeInterval) -> Void)?
+    struct Look {
+        var hands: [Hand]
+        var heightShare: Double
+        var skin: SIMD3<Float>?
+        var time: CFTimeInterval
+    }
+
+    var onLook: ((Look) -> Void)?
     private let queue = DispatchQueue(label: "windhover.hands", qos: .userInitiated)
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -49,7 +56,10 @@ final class HandTracker {
                 state.seen = hands.filter { $0.size >= HandGestures.smallestHand }.count
                 return state.isOn
             }
-            if stillOn { onHands?(hands, tall, time) }
+            guard stillOn else { return }
+            let near = hands.filter { $0.size >= HandGestures.smallestHand }
+            onLook?(Look(hands: hands, heightShare: tall, skin: SkinTone.sample(near, in: picture, heightShare: tall),
+                         time: time))
         }
     }
 }
