@@ -23,7 +23,7 @@ extension AppModel {
         let past = max(abs(degrees) - Self.turnDeadZone, 0) * (degrees < 0 ? -1 : 1)
         let range = Settings.tiltRange
         let tilt = min(max((past * Self.turnShare * 10).rounded() / 10, range.lowerBound), range.upperBound)
-        guard hands.tiltAtGrab != nil, tilt != hands.tiltPreview ?? settings.tiltDegrees else { return }
+        guard hands.tiltAtGrab != nil, tilt != hands.tiltPreview ?? handTilt else { return }
         hands.tiltPreview = tilt
         pushConfig()
         presenter?.flash("Tilt \(tilt.formatted(.number.precision(.fractionLength(0...1))))°")
@@ -32,13 +32,13 @@ extension AppModel {
     func endResize() {
         var chosen = settings
         if let zoom = hands.zoomPreview { chosen.zoom = zoom }
-        if let tilt = hands.tiltPreview { chosen.tiltDegrees = tilt }
+        if let tilt = hands.tiltPreview { handTilt = tilt }
         hands.zoomAtGrab = nil
         hands.zoomPreview = nil
         hands.tiltAtGrab = nil
         hands.tiltPreview = nil
         hands.turnSmoothed = nil
-        if chosen.zoom != settings.zoom || chosen.tiltDegrees != settings.tiltDegrees {
+        if chosen.zoom != settings.zoom {
             settings = chosen
         } else {
             pushConfig()
