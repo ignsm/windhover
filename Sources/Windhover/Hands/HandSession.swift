@@ -2,6 +2,7 @@ import Foundation
 
 struct HandSession {
     var gestures = HandGestures()
+    var log = HandLog()
     var heldLevel: GlassesLevel?
     var shownLevel: LevelBar.Level?
     var pendingSteps = 0

@@ -33,6 +33,7 @@ extension AppModel {
 
     private func endHandGesture() {
         hands.hidesLevel?.cancel()
+        hands.log.close()
         let preview = hands.zoomPreview
         hands = HandSession()
         presenter?.levelBar?.show(nil)
@@ -40,9 +41,14 @@ extension AppModel {
     }
 
     private func handsChanged(_ seen: [Hand], at time: Double) {
-        guard isShowing, settings.handGestures, handTracker?.isOn == true else { return }
-        let turning = tracker.isOpen && tracker.imuState().angularSpeed > Self.turningHead
-        for event in hands.gestures.update(hands: seen, time: time, headIsTurning: turning) {
+        if isRecording != hands.log.isOpen { isRecording ? hands.log.open() : hands.log.close() }
+        let headSpeed = tracker.isOpen ? tracker.imuState().angularSpeed : 0
+        let isLive = isShowing && settings.handGestures && handTracker?.isOn == true
+        let turning = headSpeed > Self.turningHead
+        let events = isLive ? hands.gestures.update(hands: seen, time: time, headIsTurning: turning) : []
+        hands.log.note(time: time, headSpeed: headSpeed, hands: seen, events: events,
+                       state: "live \(isLive) fixed \(settings.fixedInRoom) tracker \(tracker.isOpen) screens \(settings.screenCount)")
+        for event in events {
             switch event {
             case .levelBegan(let kind): beginLevel(kind)
             case .levelStep(let kind, let steps): adjust(kind, by: steps)
