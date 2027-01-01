@@ -7,10 +7,10 @@ extension AppModel {
         guard let camera, let presenter else { return }
         if handTracker == nil {
             let tracker = HandTracker()
-            tracker.onHands = { [weak self, weak presenter] hands, heightShare, time in
-                presenter?.handMask?.draw(hands: hands, heightShare: heightShare)
+            tracker.onLook = { [weak self, weak presenter] look in
+                presenter?.handMask?.draw(hands: look.hands, heightShare: look.heightShare, skin: look.skin)
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated { self?.handsChanged(hands, at: time) }
+                    MainActor.assumeIsolated { self?.handsChanged(look.hands, at: look.time) }
                 }
             }
             camera.onPicture = { [weak tracker] in tracker?.process($0) }

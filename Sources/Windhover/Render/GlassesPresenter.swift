@@ -133,6 +133,7 @@ final class GlassesPresenter {
         frame.backdrop = room?.texture
         frame.backdropOpacity = current.settings.showsRoom ? Float(result.turnedAway) : 0
         frame.handMask = current.settings.showHands && room != nil ? handMask?.texture : nil
+        frame.handSkin = handMask?.skin ?? SkinTone.usual
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
         let target = update.drawable.texture
         let clean = frame

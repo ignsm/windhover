@@ -1,3 +1,5 @@
+import AppKit
+import Metal
 import simd
 import XCTest
 @testable import Windhover
@@ -114,5 +116,46 @@ final class HandGestureTests: XCTestCase {
         var config = RenderConfig()
         config.focusSlot = 1
         XCTAssertEqual(settings.screenSlots.map { $0 - config.focusSlot }, [-1, 0, -2])
+    }
+
+    func testOnlySkinColouredPixelsNearTheHandCoverTheScreen() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let renderer = try Renderer(device: device)
+        let mask = try XCTUnwrap(HandMask(device: device))
+        let screen = try XCTUnwrap(BitmapCanvas(width: 640, height: 400))
+        screen.fill(CGRect(x: 0, y: 0, width: 640, height: 400), .white)
+        let room = try XCTUnwrap(BitmapCanvas(width: 640, height: 400))
+        let skin = NSColor(srgbRed: 0.27, green: 0.19, blue: 0.17, alpha: 1)
+        room.fill(CGRect(x: 0, y: 0, width: 320, height: 400), skin)
+        room.fill(CGRect(x: 320, y: 0, width: 320, height: 400), NSColor(srgbRed: 0.16, green: 0.5, blue: 0.63, alpha: 1))
+        mask.draw(hands: [hand(at: SIMD2(0.5, 0.3125), pinched: false, size: 0.2)], heightShare: 0.625,
+                  skin: SIMD3(0.27, 0.19, 0.17))
+        var layout = SceneLayout()
+        layout.pointSize = SIMD2(640, 400)
+        layout.textureSize = SIMD2(640, 400)
+        layout.displaySize = SIMD2(640, 400)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Renderer.pixelFormat, width: 640,
+                                                                  height: 400, mipmapped: false)
+        descriptor.usage = [.renderTarget, .shaderRead]
+        descriptor.storageMode = .shared
+        let target = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+        var frame = Renderer.Frame()
+        frame.screens = [Renderer.Screen(mapping: SceneGeometry.headLocked(layout: layout),
+                                         source: screen.makeTexture(device: device))]
+        frame.backdrop = room.makeTexture(device: device)
+        frame.handMask = mask.texture
+        frame.handSkin = SkinTone.chroma(of: SIMD3(0.27, 0.19, 0.17))
+        let buffer = try XCTUnwrap(renderer.commandQueue.makeCommandBuffer())
+        renderer.encode(frame, into: target, commandBuffer: buffer)
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        func red(x: Int, y: Int) -> Int {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            target.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(x, y, 1, 1), mipmapLevel: 0)
+            return Int(pixel[2])
+        }
+        XCTAssertLessThan(red(x: 300, y: 200), 100)
+        XCTAssertGreaterThan(red(x: 340, y: 200), 240)
+        XCTAssertGreaterThan(red(x: 60, y: 200), 240)
     }
 }

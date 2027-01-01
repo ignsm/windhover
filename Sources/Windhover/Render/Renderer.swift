@@ -17,6 +17,7 @@ final class Renderer {
         var backdrop: MTLTexture?
         var backdropOpacity: Float = 0
         var handMask: MTLTexture?
+        var handSkin = SkinTone.usual
     }
 
     private struct Uniforms {
@@ -30,11 +31,11 @@ final class Renderer {
         var monitorOpacity: Float = 1
         var opaque: Int32 = 1
         var backdropMap = SIMD4<Float>(1, 1, 1, 1)
-        var handsOpacity: Float = 0
+        var hands = SIMD4<Float>(repeating: 0)
     }
 
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
-    private static let handsOpacity: Float = 0.92
+    private static let handsOpacity: Float = 0.96
 
     let device: MTLDevice
     let commandQueue: MTLCommandQueue
@@ -140,7 +141,9 @@ final class Renderer {
             uniforms.backdropOpacity = frame.backdropOpacity
             uniforms.monitorOpacity = 1 - 0.5 * frame.backdropOpacity
             uniforms.backdropMap = SIMD4(share.x, share.y, Float(target.width), Float(target.height))
-            uniforms.handsOpacity = frame.handMask == nil ? 0 : Self.handsOpacity
+            if frame.handMask != nil {
+                uniforms.hands = SIMD4(frame.handSkin.x, frame.handSkin.y, 0, Self.handsOpacity)
+            }
         }
         if let hud = frame.hud {
             uniforms.hudRect = SIMD4(frame.hudOrigin.x, frame.hudOrigin.y, Float(hud.width), Float(hud.height))
