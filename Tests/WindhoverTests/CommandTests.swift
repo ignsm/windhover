@@ -82,6 +82,9 @@ final class CommandTests: XCTestCase {
         settings.voiceWakeWord = "Luma"
         settings.roomAfterHiddenShare = 0.5
         settings.mainScreenPosition = .right
+        settings.mainScreen = .separate
+        settings.savesCameraWithVideos = true
+        settings.separateResolution = 0.8
         settings.magnifierOn = true
         settings.magnifierZoom = 1.75
         settings.leanIn = true
@@ -113,5 +116,24 @@ final class CommandTests: XCTestCase {
             .filter { "\($0.value)" == "\($1.value)" }
             .compactMap(\.0.label)
         XCTAssertEqual(untouched, [], "left at the default, so the round trip does not cover it")
+    }
+
+    func testSeparateScreenSizesKeepTheGlassesPixelsOneToOne() {
+        XCTAssertEqual(SeparateScreen.size(share: 1), CGSize(width: 1920, height: 1200))
+        XCTAssertEqual(SeparateScreen.size(share: 0.5), CGSize(width: 960, height: 600))
+        for size in SeparateScreen.sizes() {
+            XCTAssertEqual(size.width.truncatingRemainder(dividingBy: 2), 0)
+            XCTAssertEqual(size.width / size.height, 1.6, accuracy: 0.01)
+        }
+        XCTAssertEqual(SeparateScreen.share(nearest: 0.93), 0.9)
+        XCTAssertEqual(SeparateScreen.share(nearest: 0.3), 0.5)
+    }
+
+    func testMacCopyKeepsItsZoom() {
+        var settings = Settings()
+        settings.zoom = 0.7
+        XCTAssertEqual(settings.effectiveZoom, 0.7)
+        XCTAssertFalse(settings.displayPlan.isSeparate)
+        XCTAssertEqual(settings.pictureScale, 0.7)
     }
 }

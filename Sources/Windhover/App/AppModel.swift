@@ -37,11 +37,12 @@ final class AppModel {
     @ObservationIgnored let voice = VoiceCommands()
     @ObservationIgnored var capture: ScreenCapture?
     @ObservationIgnored var extraCaptures: [ScreenCapture] = []
-    @ObservationIgnored var arrangedSlots = [0]
+    @ObservationIgnored var arrangedPlan = Settings().displayPlan
     @ObservationIgnored let virtualDisplays = VirtualDisplays()
     @ObservationIgnored var camera: GlassesCamera?
     @ObservationIgnored var handTracker: HandTracker?
     @ObservationIgnored var hands = HandSession()
+    let handModels = HandModelStore()
     @ObservationIgnored var focusSlot = 0
     @ObservationIgnored var presenter: GlassesPresenter?
     @ObservationIgnored var session = 0
@@ -143,8 +144,6 @@ final class AppModel {
         config.freezePose = freezePose
         config.recentreToken = recentreToken
         config.focusSlot = focusSlot
-        if let zoom = hands.zoomPreview { config.settings.zoom = zoom }
-        if let tilt = hands.tiltPreview { config.settings.tiltDegrees = tilt }
         config.blank = isWarmingUp
         presenter?.update(config)
     }

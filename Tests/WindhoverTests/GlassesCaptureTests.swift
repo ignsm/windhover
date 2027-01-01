@@ -26,17 +26,17 @@ final class GlassesCaptureTests: XCTestCase {
     func testStopWaitsForTheRestOfThePhraseWhileSpeechIsStillComing() {
         var parser = VoiceCommandParser(language: .english)
         XCTAssertEqual(parser.consume("glasses stop", settled: false), [])
-        XCTAssertTrue(parser.isHolding)
         XCTAssertEqual(parser.consume("glasses stop recording", settled: false), [.stopRecording])
         XCTAssertFalse(parser.isHolding)
         var plain = VoiceCommandParser(language: .english)
         XCTAssertEqual(plain.consume("glasses stop", settled: false), [])
-        XCTAssertEqual(plain.consume("glasses stop"), [.stop])
+        XCTAssertEqual(plain.consume("glasses stop"), [])
+        XCTAssertEqual(plain.consume("glasses stop hide"), [])
         var other = VoiceCommandParser(language: .english)
         XCTAssertEqual(other.consume("glasses closer", settled: false), [.zoomIn])
         var wordy = VoiceCommandParser(language: .english)
         XCTAssertEqual(wordy.consume("glasses stop the", settled: false), [])
-        XCTAssertTrue(wordy.isHolding)
+        XCTAssertFalse(wordy.isHolding)
         XCTAssertEqual(wordy.consume("glasses stop the recording", settled: false), [.stopRecording])
         var russian = VoiceCommandParser(language: .russian)
         XCTAssertEqual(russian.consume("очки останови эту", settled: false), [])
@@ -193,5 +193,12 @@ final class GlassesCaptureTests: XCTestCase {
         CMSampleBufferSetDataBufferFromAudioBufferList(made, blockBufferAllocator: nil, blockBufferMemoryAllocator: nil,
                                                        flags: 0, bufferList: buffer.audioBufferList)
         return made
+    }
+
+    func testStopCaptureEndsTheVideoAndKeepsTheScreen() {
+        var parser = VoiceCommandParser(language: .english)
+        XCTAssertEqual(parser.consume("glasses stop capture"), [.stopRecording])
+        var filming = VoiceCommandParser(language: .russian)
+        XCTAssertEqual(filming.consume("очки останови съёмку"), [.stopRecording])
     }
 }

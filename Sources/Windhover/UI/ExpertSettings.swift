@@ -34,6 +34,15 @@ struct ExpertSettings: View {
             Text("Auto captures one texel per point at 100% size, which maps 1:1 to the glasses, and native pixels at any other size.")
         }
         Section {
+            Toggle("Save the camera picture with each video", isOn: $model.settings.savesCameraWithVideos)
+        } header: {
+            Text("Hand gesture recordings")
+        } footer: {
+            Text("While a video is recorded with hand tracking on, the raw picture of the glasses camera is saved "
+                + "to ~/Library/Logs/Windhover next to the hand log. It shows your room and is large: "
+                + "about 150 MB a minute. Nothing is sent anywhere; delete the files when you are done.")
+        }
+        Section {
             Button("Reset All Settings…") { confirmsReset = true }
                 .confirmationDialog("Reset all settings?", isPresented: $confirmsReset) {
                     Button("Reset", role: .destructive, action: model.resetToDefaults)

@@ -37,6 +37,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: Resources/Windhover-AdHoc.entitlements
         COMBINE_HIDPI_IMAGES: YES
+        COREML_CODEGEN_LANGUAGE: None
       configs:
         Debug:
           # The test host gets its own name and bundle id, so macOS never

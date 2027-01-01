@@ -10,6 +10,7 @@ struct SceneLayout {
     var distance = 1.5
     var projection = ProjectionMode.perspective
     var rollCompensation = true
+    var upright = simd_quatd(ix: 0, iy: 0, iz: 0, r: 1)
 
     var focalLength: Double {
         simd_length(displaySize) / 2 / tan(radians(diagonalFOVDegrees) / 2)
@@ -106,8 +107,9 @@ enum SceneGeometry {
     }
 
     static func renderOrientation(_ head: Pose, layout: SceneLayout) -> simd_quatd {
-        layout.rollCompensation ? head.orientation
-            : simd_quatd(yaw: head.orientation.yaw, pitch: head.orientation.pitch)
+        guard !layout.rollCompensation else { return head.orientation }
+        let seen = layout.upright.inverse * head.orientation
+        return layout.upright * simd_quatd(yaw: seen.yaw, pitch: seen.pitch)
     }
 
     static func headLocked(layout: SceneLayout) -> ScreenMapping {

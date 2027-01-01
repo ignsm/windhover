@@ -4,6 +4,8 @@ struct Settings: Codable, Equatable {
     var zoom = 1.0
     var screenCount = 1
     var mainScreenPosition = MainScreenPosition.centre
+    var mainScreen = MainScreenSource.macCopy
+    var separateResolution = 1.0
     var magnifierOn = false
     var magnifierZoom = 1.5
     var trackingMode = TrackingMode.threeDoF
@@ -35,6 +37,7 @@ struct Settings: Codable, Equatable {
     var content = ContentSource.desktop
     var showHUD = false
     var manageMirroring = true
+    var savesCameraWithVideos = false
     var voiceEnabled = false
     var voiceLanguage = VoiceLanguage.preferred
     var voiceHoldToTalk = false
@@ -98,22 +101,6 @@ struct Settings: Codable, Equatable {
     var usesHands: Bool { showHands || handGestures }
     var usesCamera: Bool { showsRoom || usesHands }
 
-    struct CapturePlan: Equatable {
-        var isDesktop: Bool
-        var nativeScale: Bool
-        var showCursor: Bool
-    }
-
-    var capturePlan: CapturePlan {
-        let nativeScale: Bool
-        switch captureScale {
-        case .auto: nativeScale = abs(effectiveZoom - 1) > 0.02
-        case .points: nativeScale = false
-        case .native: nativeScale = true
-        }
-        return CapturePlan(isDesktop: content == .desktop, nativeScale: nativeScale, showCursor: showCursor)
-    }
-
     var activeStabilization: StabilizationParams {
         stabilizationEnabled ? presetStabilization : .off
     }
@@ -139,6 +126,8 @@ struct Settings: Codable, Equatable {
         zoom = min(max(value(.zoom, d.zoom), Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
         screenCount = min(max(value(.screenCount, d.screenCount), 1), Self.maximumScreenCount)
         mainScreenPosition = value(.mainScreenPosition, d.mainScreenPosition)
+        mainScreen = value(.mainScreen, d.mainScreen)
+        separateResolution = SeparateScreen.share(nearest: value(.separateResolution, d.separateResolution))
         trackingMode = value(.trackingMode, d.trackingMode)
         preset = value(.preset, d.preset)
         leanIn = value(.leanIn, trackingMode == .sixDoF)
@@ -160,6 +149,7 @@ struct Settings: Codable, Equatable {
         content = value(.content, d.content)
         showHUD = value(.showHUD, d.showHUD)
         manageMirroring = value(.manageMirroring, d.manageMirroring)
+        savesCameraWithVideos = value(.savesCameraWithVideos, d.savesCameraWithVideos)
         voiceEnabled = value(.voiceEnabled, d.voiceEnabled)
         voiceLanguage = value(.voiceLanguage, d.voiceLanguage)
         voiceHoldToTalk = value(.voiceHoldToTalk, d.voiceHoldToTalk)

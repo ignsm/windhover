@@ -13,6 +13,9 @@ struct HandsPane: View {
                 Text("Control with hand gestures")
                 Text("Touch thumb and index finger together to pinch.")
             }
+            if model.settings.handGestures {
+                HandModelRow(store: model.handModels)
+            }
             if model.settings.usesHands {
                 LabeledContent("The camera sees", value: seen)
             }
@@ -22,21 +25,16 @@ struct HandsPane: View {
         } footer: {
             Text("Uses the camera in the glasses. Raise a hand in front of them so the camera can see it.")
         }
-        if model.settings.handGestures {
+        if model.settings.handGestures, model.handModels.state == .ready {
             Section("Gestures") {
-                GestureMap()
-                GestureRow(symbol: "sun.max", title: "Brightness",
-                           how: "Pinch near the left edge and move up or down")
-                GestureRow(symbol: "speaker.wave.2", title: "Volume",
-                           how: "Pinch near the right edge and move up or down")
+                GestureRow(symbol: "hand.point.up.left", title: "Click",
+                           how: "Pinch on the thing you see under your fingers and let go. Twice for a double click")
                 GestureRow(symbol: "arrow.up.and.down", title: "Scroll",
-                           how: "Pinch in the middle and drag up or down. The page under the pointer follows the hand")
-                GestureRow(symbol: "plus.magnifyingglass", title: "Page zoom",
-                           how: "Pinch in the middle and drag right to zoom in, left to zoom out")
-                GestureRow(symbol: "arrow.up.left.and.arrow.down.right", title: "Screen size",
-                           how: "Pinch with both hands and pull them apart or together")
-                GestureRow(symbol: "rotate.right", title: "Tilt",
-                           how: "Pinch with both hands, then raise one and lower the other. The tilt is kept as the Tilt setting; level hands set it back to zero")
+                           how: "Pinch and move straight away. The page follows the hand in any direction")
+                GestureRow(symbol: "hand.draw", title: "Drag",
+                           how: "Pinch, hold still until the mark turns blue, then move")
+                GestureRow(symbol: "plus.magnifyingglass", title: "Zoom",
+                           how: "Pinch with both hands and pull them apart or together. It zooms what is between them")
                 GestureRow(symbol: "hand.wave", title: "Next screen or space",
                            how: "Wave a hand left or right. With one screen it switches the space or full-screen app on the Mac")
             }
@@ -69,32 +67,5 @@ private struct GestureRow: View {
             Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 24)
         }
         .padding(.vertical, 2)
-    }
-}
-
-private struct GestureMap: View {
-    var body: some View {
-        GeometryReader { area in
-            let edge = area.size.width * HandGestures.edgeShare
-            HStack(spacing: 0) {
-                zone("sun.max", "Brightness").frame(width: edge).background(.quaternary)
-                zone("arrow.up.and.down", "Scroll").frame(maxWidth: .infinity)
-                zone("speaker.wave.2", "Volume").frame(width: edge).background(.quaternary)
-            }
-        }
-        .frame(height: 132)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.separator))
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func zone(_ symbol: String, _ title: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol).font(.title2)
-            Text(title).font(.callout)
-        }
-        .foregroundStyle(.secondary)
-        .frame(maxHeight: .infinity)
     }
 }

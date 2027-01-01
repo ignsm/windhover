@@ -77,12 +77,45 @@ enum GlassesDisplay {
             }
             let rightEdge = bounds.width * Double((row.max() ?? 0) + 1)
             CGConfigureDisplayOrigin(configuration, glasses, Int32(rightEdge), Int32(bounds.height))
-            var left = bounds.width * Double(row.min() ?? 0)
-            for other in others {
-                let size = CGDisplayBounds(other).size
-                CGConfigureDisplayOrigin(configuration, other, Int32(left), -Int32(size.height))
-                left += size.width
+            stack(others, from: bounds.width * Double(row.min() ?? 0), above: 0, in: configuration)
+        }
+    }
+
+    static func arrange(glasses: CGDirectDisplayID, mac: CGDirectDisplayID, row: [CGDirectDisplayID],
+                        slots: [Int], size: CGSize, manageMirroring: Bool) throws {
+        try stopMirroring(of: [glasses, mac] + row, allowed: manageMirroring)
+        let mode = nativeModes(of: glasses).last
+        let bounds = CGDisplayBounds(mac)
+        let used = slots.prefix(row.count)
+        let start = ((bounds.width - size.width) / 2).rounded()
+        let others = onlineDisplays().filter { !([glasses, mac] + row).contains($0) }
+        try configure { configuration in
+            if let mode { CGConfigureDisplayWithDisplayMode(configuration, glasses, mode, nil) }
+            CGConfigureDisplayOrigin(configuration, mac, 0, 0)
+            for (display, slot) in zip(row, slots) {
+                if let wanted = Self.mode(of: display, width: Int(size.width)) {
+                    CGConfigureDisplayWithDisplayMode(configuration, display, wanted, nil)
+                }
+                CGConfigureDisplayOrigin(configuration, display, Int32(start + size.width * Double(slot)),
+                                         -Int32(size.height))
             }
+            let rightEdge = max(bounds.width, start + size.width * Double((used.max() ?? 0) + 1))
+            CGConfigureDisplayOrigin(configuration, glasses, Int32(rightEdge), Int32(bounds.height))
+            stack(others, from: start + size.width * Double(used.min() ?? 0), above: size.height, in: configuration)
+        }
+    }
+
+    private static func mode(of display: CGDirectDisplayID, width: Int) -> CGDisplayMode? {
+        (CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []).first { $0.width == width }
+    }
+
+    private static func stack(_ displays: [CGDirectDisplayID], from start: Double, above height: Double,
+                              in configuration: CGDisplayConfigRef?) {
+        var left = start
+        for display in displays {
+            let size = CGDisplayBounds(display).size
+            CGConfigureDisplayOrigin(configuration, display, Int32(left), -Int32(height + size.height))
+            left += size.width
         }
     }
 

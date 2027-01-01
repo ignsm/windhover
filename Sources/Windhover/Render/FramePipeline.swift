@@ -61,11 +61,10 @@ struct FramePipeline {
         let settings = config.settings
         let params = settings.activeStabilization
         var result = Result()
-        let layouts = screens.map { Self.layout(for: $0, config: config) }
-        let layout = layouts[0]
+        var layouts = screens.map { Self.layout(for: $0, config: config) }
         let slots = ScreenArc.slots(count: layouts.count, mainIndex: settings.mainScreenIndex)
             .map { $0 - config.focusSlot }
-        result.texelsPerPixel = 1 / layout.pixelsPerTexel
+        result.texelsPerPixel = 1 / layouts[0].pixelsPerTexel
 
         let dt = min(max(timing.now - (lastTime ?? timing.now - 1.0 / 120), 1.0 / 480), 0.1)
         lastTime = timing.now
@@ -107,9 +106,12 @@ struct FramePipeline {
             snapTargets = []
         }
         var monitor = anchor ?? .identity
+        for index in layouts.indices { layouts[index].upright = monitor.orientation }
         if settings.keepInView {
             monitor = ScreenArc.leashed(anchor: monitor, head: pose, layouts: layouts, slots: slots)
+            for index in layouts.indices { layouts[index].upright = monitor.orientation }
         }
+        let layout = layouts[0]
         result.pose = pose
         let step = ScreenArc.step(layout: layout)
         let poses = slots.map { ScreenArc.pose(base: monitor, slot: $0, step: step) }
@@ -149,7 +151,7 @@ struct FramePipeline {
         layout.diagonalFOVDegrees = settings.diagonalFOVDegrees
         layout.textureSize = screen.textureSize
         layout.pointSize = screen.pointSize
-        layout.zoom = settings.effectiveZoom
+        layout.zoom = settings.pictureScale
         layout.distance = settings.distanceMetres
         layout.projection = settings.projection
         layout.rollCompensation = settings.rollCompensation

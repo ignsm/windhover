@@ -16,8 +16,7 @@ enum ScreenArc {
     }
 
     static func pose(base: Pose, slot: Int, step: Double) -> Pose {
-        let turn = simd_quatd(angle: -Double(slot) * step, axis: SIMD3(0, 1, 0))
-        return Pose(orientation: turn * base.orientation, position: base.position)
+        Pose(orientation: base.orientation * turn(slot: slot, step: step), position: base.position)
     }
 
     static func leashed(anchor: Pose, head: Pose, layouts: [SceneLayout], slots: [Int]) -> Pose {
@@ -30,10 +29,26 @@ enum ScreenArc {
         } ?? 0
         let slot = slots[nearest]
         let used = slots.prefix(layouts.count)
-        let held = SceneGeometry.leashed(anchor: pose(base: anchor, slot: slot, step: step), head: head,
-                                         layout: layouts[nearest],
+        let start = pose(base: anchor, slot: slot, step: step)
+        let held = SceneGeometry.leashed(anchor: start, head: head, layout: layouts[nearest],
                                          neighbours: (used.contains(slot - 1), used.contains(slot + 1)))
-        return pose(base: held, slot: -slot, step: step)
+        guard held.orientation.angle(to: start.orientation) > 1e-12 else { return anchor }
+        return base(whoseSlot: slot, faces: held.orientation.act(SIMD3(0, 0, -1)), step: step,
+                    position: held.position)
+    }
+
+    private static func turn(slot: Int, step: Double) -> simd_quatd {
+        simd_quatd(angle: -Double(slot) * step, axis: SIMD3(0, 1, 0))
+    }
+
+    private static func base(whoseSlot slot: Int, faces direction: SIMD3<Double>, step: Double,
+                             position: SIMD3<Double>) -> Pose {
+        let inRow = turn(slot: slot, step: step).act(SIMD3(0, 0, -1))
+        let forward = max(-inRow.z, 0.05)
+        let pitch = min(max(asin(min(max(direction.y / forward, -1), 1)), radians(-80)), radians(80))
+        let level = SIMD3(inRow.x, forward * sin(pitch), -forward * cos(pitch))
+        let yaw = atan2(-direction.x, -direction.z) - atan2(-level.x, -level.z)
+        return Pose(orientation: simd_quatd(yaw: yaw, pitch: pitch), position: position)
     }
 
     private static func facing(_ gaze: SIMD3<Double>, _ pose: Pose) -> Double {
