@@ -29,6 +29,8 @@ final class HandTracker {
 
     var onLook: ((Look) -> Void)?
     let dump = CameraDump()
+    private var landmarker: HandLandmarker?
+    private var triedLandmarker = false
     private let queue = DispatchQueue(label: "windhover.hands", qos: .userInitiated)
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -83,13 +85,28 @@ final class HandTracker {
             return state.cutsOut && time - state.lastNear < Self.holdSeconds
         }) else { return }
         queue.async { [self] in
-            let pose = VNDetectHumanHandPoseRequest()
-            pose.maximumHandCount = 2
             let handler = VNImageRequestHandler(cvPixelBuffer: picture)
-            try? handler.perform([pose])
             let tall = Double(CVPixelBufferGetHeight(picture)) / Double(max(CVPixelBufferGetWidth(picture), 1))
-            let hands = (pose.results ?? []).compactMap { Hand($0, heightShare: tall) }
-            let blobs = (pose.results ?? []).compactMap { Hand.blob($0, heightShare: tall) }
+            if !triedLandmarker {
+                triedLandmarker = true
+                do {
+                    landmarker = try HandLandmarker()
+                } catch {
+                    NSLog("Windhover: hand landmark models did not load (%@), using Vision", "\(error)")
+                }
+            }
+            var hands: [Hand] = []
+            var blobs: [SIMD2<Double>] = []
+            if let landmarker {
+                hands = landmarker.hands(in: picture, time: time).map { Hand($0, heightShare: tall) }
+                blobs = hands.map(\.middle)
+            } else {
+                let pose = VNDetectHumanHandPoseRequest()
+                pose.maximumHandCount = 2
+                try? handler.perform([pose])
+                hands = (pose.results ?? []).compactMap { Hand($0, heightShare: tall) }
+                blobs = (pose.results ?? []).compactMap { Hand.blob($0, heightShare: tall) }
+            }
             let near = hands.filter { $0.size >= HandGestures.smallestHand }.count
             var person: CVPixelBuffer?
             if near > 0 ? state.withLock({ $0.cutsOut }) : wantsOutline {
