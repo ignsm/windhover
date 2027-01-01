@@ -43,7 +43,6 @@ final class AppModel {
     @ObservationIgnored var handTracker: HandTracker?
     @ObservationIgnored var hands = HandSession()
     @ObservationIgnored var focusSlot = 0
-    @ObservationIgnored var handTilt = 0.0
     @ObservationIgnored var presenter: GlassesPresenter?
     @ObservationIgnored var session = 0
     @ObservationIgnored var recordingStart: Task<Void, Never>?
@@ -101,7 +100,6 @@ final class AppModel {
     func recentre() {
         recentreToken += 1
         focusSlot = 0
-        handTilt = 0
         pushConfig()
     }
 
@@ -146,7 +144,7 @@ final class AppModel {
         config.recentreToken = recentreToken
         config.focusSlot = focusSlot
         if let zoom = hands.zoomPreview { config.settings.zoom = zoom }
-        config.settings.tiltDegrees += hands.tiltPreview ?? handTilt
+        if let tilt = hands.tiltPreview { config.settings.tiltDegrees = tilt }
         config.blank = isWarmingUp
         presenter?.update(config)
     }
