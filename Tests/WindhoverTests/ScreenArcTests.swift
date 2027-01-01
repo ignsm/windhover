@@ -123,4 +123,51 @@ final class ScreenArcTests: XCTestCase {
             XCTAssertEqual(held.orientation.angle(to: Pose.identity.orientation), 0, accuracy: 1e-9, "yaw \(yaw)")
         }
     }
+
+    private func tilted(_ pitch: Double) -> Pose {
+        Pose(orientation: simd_quatd(yaw: radians(25), pitch: radians(pitch)), position: .zero)
+    }
+
+    func testScreensOfATiltedRowStandInOneLine() {
+        let step = ScreenArc.step(layout: layout())
+        for pitch in [-20.0, 15, 30] {
+            let base = tilted(pitch)
+            let up = base.orientation.act(SIMD3(0, 1, 0))
+            for slot in [-1, 1] {
+                let side = ScreenArc.pose(base: base, slot: slot, step: step)
+                XCTAssertEqual(simd_distance(side.orientation.act(SIMD3(0, 1, 0)), up), 0, accuracy: 1e-9)
+            }
+        }
+    }
+
+    func testNeighboursOfATiltedRowKeepTheSameGapFromTopToBottom() {
+        let layout = layout()
+        let step = ScreenArc.step(layout: layout)
+        let half = tan((step - ScreenArc.gap) / 2) * layout.distance
+        let base = tilted(20)
+        let side = ScreenArc.pose(base: base, slot: 1, step: step)
+        func corner(_ pose: Pose, _ x: Double, _ y: Double) -> SIMD3<Double> {
+            pose.orientation.act(SIMD3(x * half, y * 0.4, -layout.distance))
+        }
+        let top = simd_distance(corner(base, 1, 1), corner(side, -1, 1))
+        let bottom = simd_distance(corner(base, 1, -1), corner(side, -1, -1))
+        XCTAssertEqual(top, bottom, accuracy: 1e-9)
+        XCTAssertGreaterThan(top, 0)
+    }
+
+    func testTurningPastATiltedRowKeepsItLevel() {
+        let layouts = [layout(), layout(), layout()]
+        let step = degrees(ScreenArc.step(layout: layout()))
+        let base = Pose(orientation: simd_quatd(yaw: 0, pitch: radians(15)), position: .zero)
+        let far = Pose(orientation: simd_quatd(yaw: radians(-(step + 50)), pitch: radians(10)), position: .zero)
+        let held = ScreenArc.leashed(anchor: base, head: far, layouts: layouts, slots: [0, 1, -1])
+        XCTAssertGreaterThan(held.orientation.angle(to: base.orientation), radians(10))
+        XCTAssertEqual(held.orientation.act(SIMD3(1, 0, 0)).y, 0, accuracy: 1e-9)
+        let right = ScreenArc.pose(base: held, slot: 1, step: radians(step))
+        let centre = SceneGeometry.projectedCentre(head: far, anchor: right, layout: layout())!
+        let half = layout().pointSize / 2
+        let limit = layout().displaySize / 2 + half * (1 - 2 * SceneGeometry.leashVisibleShare)
+        XCTAssertLessThanOrEqual(abs(centre.x - 960), limit.x + 1)
+        XCTAssertLessThanOrEqual(abs(centre.y - 600), limit.y + 1)
+    }
 }
