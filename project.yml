@@ -24,6 +24,7 @@ targets:
       - Sources/Bridge
       - path: Resources/AppIcon.icns
         buildPhase: resources
+      - path: Resources/HandModels
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.windhover.Windhover
@@ -37,6 +38,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: Resources/Windhover-AdHoc.entitlements
         COMBINE_HIDPI_IMAGES: YES
+        COREML_CODEGEN_LANGUAGE: None
       configs:
         Debug:
           # The test host gets its own name and bundle id, so macOS never

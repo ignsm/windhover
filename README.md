@@ -227,4 +227,4 @@ Tools/probe/               stand-alone SDK probe used during bring-up; the proje
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The VITURE SDK is not part of this repository and is licensed separately by VITURE.
+MIT, see [LICENSE](LICENSE). The VITURE SDK is not part of this repository and is licensed separately by VITURE. The hand models in `Resources/HandModels` come from Google MediaPipe, converted to Core ML, under the [Apache License 2.0](Resources/HandModels/MediaPipe-LICENSE.txt).
