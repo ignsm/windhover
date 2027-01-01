@@ -43,6 +43,7 @@ struct ControlWindow: View {
                 case .picture: PicturePane(model: model)
                 case .steadiness: SteadinessPane(model: model)
                 case .room: RoomPane(model: model)
+                case .hands: HandsPane(model: model)
                 case .general: GeneralPane(model: model)
                 case .shortcuts: ShortcutsPane(model: model)
                 case .voice: VoiceSection(model: model)

@@ -3,14 +3,15 @@ import AVFoundation
 extension AppModel {
     func syncCamera() {
         guard let camera else { return }
-        guard isShowing, settings.showsRoom, let product = glassesProductID else {
+        syncHands()
+        guard isShowing, settings.usesCamera, let product = glassesProductID else {
             camera.stop()
             cameraProblem = nil
             return
         }
         Task {
             let granted = await AVCaptureDevice.requestAccess(for: .video)
-            guard isShowing, settings.showsRoom else { return }
+            guard isShowing, settings.usesCamera else { return }
             guard granted else {
                 cameraProblem = "Camera access is off. Allow Windhover in System Settings → "
                     + "Privacy & Security → Camera."

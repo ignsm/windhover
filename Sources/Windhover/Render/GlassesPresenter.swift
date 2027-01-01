@@ -5,15 +5,17 @@ import QuartzCore
 
 final class GlassesPresenter {
     private let renderer: Renderer
-    private let tracker: HeadTracker
-    private let captures: [ScreenCapture]
+    let tracker: HeadTracker
+    let captures: [ScreenCapture]
     private let camera: GlassesCamera
     private let testPattern: MTLTexture?
     private let hud: HUDOverlay?
     private let recordingMark: MTLTexture?
+    let handMask: HandMask?
+    let levelBar: LevelBar?
     let recorder: FrameRecorder?
     private let config = OSAllocatedUnfairLock(initialState: RenderConfig())
-    private let published = OSAllocatedUnfairLock(initialState: DiagnosticsSnapshot())
+    let published = OSAllocatedUnfairLock(initialState: DiagnosticsSnapshot())
     private let flashEnd = OSAllocatedUnfairLock(initialState: CFTimeInterval(0))
 
     private var window: NSWindow?
@@ -29,6 +31,8 @@ final class GlassesPresenter {
         hud = HUDOverlay(device: renderer.device)
         recordingMark = RecordingMark.makeTexture(device: renderer.device)
         recorder = FrameRecorder(device: renderer.device)
+        handMask = HandMask(device: renderer.device)
+        levelBar = LevelBar(device: renderer.device)
     }
 
     var diagnostics: DiagnosticsSnapshot { published.withLock { $0 } }
@@ -125,14 +129,17 @@ final class GlassesPresenter {
         }
         frame.sampling = current.settings.sampling
         frame.sharpness = Float(current.settings.sharpness(texelsPerPixel: result.texelsPerPixel))
-        let room = current.settings.showsRoom && !current.blank ? camera.latestFrame : nil
+        let room = current.settings.usesCamera && !current.blank ? camera.latestFrame : nil
         frame.backdrop = room?.texture
-        frame.backdropOpacity = Float(result.turnedAway)
+        frame.backdropOpacity = current.settings.showsRoom ? Float(result.turnedAway) : 0
+        frame.handMask = current.settings.showHands && room != nil ? handMask?.texture : nil
         guard let commandBuffer = renderer.commandQueue.makeCommandBuffer() else { return }
         let target = update.drawable.texture
         let clean = frame
         let showsHUD = current.settings.showHUD || isFlashing
-        frame.hud = showsHUD ? hud?.texture : (recorder?.isRecording == true ? recordingMark : nil)
+        let level = showsHUD ? nil : levelBar?.texture(displayWidth: target.width, displayHeight: target.height)
+        frame.hud = showsHUD ? hud?.texture : level?.texture ?? (recorder?.isRecording == true ? recordingMark : nil)
+        if let level { frame.hudOrigin = level.origin }
         renderer.encode(frame, into: target, commandBuffer: commandBuffer)
         commandBuffer.addCompletedHandler { _ in _ = (captured, room) }
         commandBuffer.present(update.drawable)
@@ -152,40 +159,5 @@ final class GlassesPresenter {
             publish(result, jitter: (loop.pipeline.rawJitter.reading, loop.pipeline.outputJitter.reading), rates: rates,
                     textureSize: sources[0].textureSize)
         }
-    }
-
-    private func publish(_ result: FramePipeline.Result, jitter: (raw: JitterMeter.Reading, output: JitterMeter.Reading),
-                         rates: FrameMeter.Reading, textureSize: SIMD2<Double>) {
-        var snapshot = DiagnosticsSnapshot()
-        snapshot.framesPerSecond = rates.framesPerSecond
-        snapshot.frameTimeMs = rates.meanWorkMs
-        snapshot.worstFrameTimeMs = rates.worstIntervalMs
-        snapshot.captureFramesPerSecond = Double(captures[0].takeFrameCount()) / rates.window
-        snapshot.poseCallMs = result.poseCallSeconds * 1000
-        snapshot.predictionMs = result.prediction * 1000
-        snapshot.trackerActive = result.trackerActive
-        snapshot.trackerStable = result.trackerStable
-        snapshot.imuRateHz = result.trackerActive ? tracker.imuState().imuRate : 0
-        snapshot.headSpeedDegPerSec = degrees(result.headSpeed)
-        snapshot.rawAngles = Self.angles(result.rawPose)
-        snapshot.filteredAngles = Self.angles(result.pose)
-        snapshot.rawPositionMM = result.rawPose.position * 1000
-        snapshot.filteredPositionMM = result.pose.position * 1000
-        snapshot.rawJitter = jitter.raw
-        snapshot.outputJitter = jitter.output
-        snapshot.isResting = result.stabilizer.isResting
-        snapshot.isLocked = result.stabilizer.isLocked
-        snapshot.isFrozen = result.isFrozen
-        snapshot.isPixelSnapped = result.isPixelSnapped
-        snapshot.deadZoneDegrees = degrees(result.stabilizer.deadZoneRadians)
-        snapshot.restNoiseDegrees = degrees(result.stabilizer.restNoiseRadians)
-        snapshot.sourcePixels = textureSize
-        snapshot.texelsPerPixel = result.texelsPerPixel
-        let reading = snapshot
-        published.withLock { $0 = reading }
-    }
-
-    private static func angles(_ pose: Pose) -> SIMD3<Double> {
-        SIMD3(degrees(pose.orientation.yaw), degrees(pose.orientation.pitch), degrees(pose.orientation.roll))
     }
 }

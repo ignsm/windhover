@@ -29,6 +29,7 @@ final class AppModel {
     var voiceHeard = ""
     var cameraProblem: String?
     var isRecording = false
+    var handsInView: Int?
     private(set) var refusedShortcuts: Set<AppCommand> = []
 
     @ObservationIgnored let tracker = HeadTracker()
@@ -39,6 +40,9 @@ final class AppModel {
     @ObservationIgnored var arrangedSlots = [0]
     @ObservationIgnored let virtualDisplays = VirtualDisplays()
     @ObservationIgnored var camera: GlassesCamera?
+    @ObservationIgnored var handTracker: HandTracker?
+    @ObservationIgnored var hands = HandSession()
+    @ObservationIgnored var focusSlot = 0
     @ObservationIgnored var presenter: GlassesPresenter?
     @ObservationIgnored var session = 0
     @ObservationIgnored var recordingStart: Task<Void, Never>?
@@ -95,6 +99,7 @@ final class AppModel {
 
     func recentre() {
         recentreToken += 1
+        focusSlot = 0
         pushConfig()
     }
 
@@ -137,6 +142,8 @@ final class AppModel {
         config.settings = settings
         config.freezePose = freezePose
         config.recentreToken = recentreToken
+        config.focusSlot = focusSlot
+        if let zoom = hands.zoomPreview { config.settings.zoom = zoom }
         config.blank = isWarmingUp
         presenter?.update(config)
     }
@@ -145,6 +152,7 @@ final class AppModel {
         phase = newPhase
         if newPhase == .showing { startTimer() } else { stopTimer() }
         syncMediaKeys()
+        syncHands()
     }
 
     func registerHotKeys() {

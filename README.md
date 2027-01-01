@@ -117,8 +117,8 @@ Screenshots and videos hold exactly the picture sent to the glasses: the screens
 |---|---|---|
 | Screen Recording | Capturing the desktop | First Start |
 | Accessibility | Moving windows that macOS opens on the glasses display back to the Mac display; reading the volume and brightness keys | When you press **Allow…** |
-| Camera | The room view | When you turn the room view on |
-| Microphone and Speech Recognition | Voice commands | When you turn voice commands on |
+| Camera | The room view; finding your hands | When you turn the room view or hands on |
+| Microphone and Speech Recognition | Voice commands; your voice in videos | When you turn voice commands on or record a video |
 
 Only Screen Recording is required.
 
@@ -170,6 +170,23 @@ The **Diagnostics** section has a test chart (1 px lines, checkerboards, small t
 Off by default; turn them on in the **Voice** section. Recognition is on-device only. Say the wake word, then the command: “Glasses, center”, “Glasses, closer”, “Glasses, farther”, “Glasses, stop”, “Glasses, screenshot”, “Glasses, record”. The wake word can be changed to any word the recogniser hears well. Russian is supported: «Очки, центр», «Очки, ближе», «Очки, дальше». Commands are heard only in the language chosen in the settings.
 
 By default the app listens all the time and acts only after the wake word. It can instead listen only while the talk shortcut is held; the wake word is then not needed.
+
+## Hands
+
+Off by default; turn it on in the **Hands** section. The camera in the glasses looks for your hands, on the Mac only.
+
+**Show my hands over the screen** cuts the hands out of the camera picture and draws them on top of the screen. The outline follows the finger joints, so it is soft, a little late, and shifted for things close to the face.
+
+**Control with hand gestures** reacts to a pinch, thumb and index finger together, made with the hand raised in front of the glasses:
+
+| Gesture | Action |
+|---|---|
+| Pinch near the left edge, move up or down | Brightness of the glasses |
+| Pinch near the right edge, move up or down | Volume of the glasses |
+| Pinch with both hands, pull apart or together | Screen size |
+| Wave an open hand left or right | Look at the next screen; Recenter returns to the main one |
+
+Brightness, volume and the wave need the screen fixed in the room. Gestures wait while you turn your head, and hands that look small to the camera, such as people further away, are ignored.
 
 ## SDK and firmware notes
 
